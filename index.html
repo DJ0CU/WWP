@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Wide Packet</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232E3B36'/%3E%3Cpath d='M16 6v20M8 11c4-4 12-4 16 0M5 7c6-6 16-6 22 0' stroke='%23C9A227' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* World Wide Packet – a radio-room console: hammertone panels, brass fittings, teleprinter paper */
+:root {
+  --panel: #2E3B36; --panel2: #25302C; --rail: #222B28; --edge: #3E4D47;
+  --brass: #C9A227; --brass-d: #A6831A; --ink-on-panel: #E9E4D4; --dim: #A9B3AC;
+  --paper: #EFE9D6; --paper-line: #E2DBC4; --ink: #2B2A26; --own: #8A5A00; --sys: #6C6A60; --err: #A3302A;
+  --mon-bg: #1B2220; --mon-ink: #C9D3C5; --mon-head: #8FA897;
+  --led-off: #4A5651; --led-amber: #F2A900; --led-green: #4CC38A; --led-red: #E0524A;
+  --key: #3A4842; --key-hi: #47574F; --focus: #F2C94C;
+  --ui: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+body.light {
+  --panel: #C9D2C9; --panel2: #BBC6BD; --rail: #D7DED6; --edge: #9AA89F;
+  --ink-on-panel: #1F2A25; --dim: #4E5C55; --brass: #9C7A12; --brass-d: #7F6310;
+  --paper: #FFFDF6; --paper-line: #EEE8D6; --mon-bg: #F3F5F1; --mon-ink: #26332D; --mon-head: #5D7A69;
+  --key: #E7ECE6; --key-hi: #F4F7F3; --led-off: #9AA59E; --focus: #8A5A00;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 15px/1.35 var(--ui); color: var(--ink-on-panel); background: var(--panel);
+  background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1.2px), radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.4px);
+  background-size: 5px 5px, 7px 7px; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hidden { display: none !important; }
+
+/* header */
+header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel2); border-bottom: 2px solid var(--edge); flex-wrap: wrap; }
+.plate { display: flex; align-items: baseline; gap: 10px; padding: 4px 14px 5px; border-radius: 4px;
+  background: linear-gradient(180deg, #E3C462, var(--brass) 45%, var(--brass-d)); color: #2A2208;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 1px 2px rgba(0,0,0,.4); }
+.plate b { font-size: 18px; letter-spacing: .02em; }
+.plate span { font-family: var(--mono); font-size: 15px; }
+.led { width: 13px; height: 13px; border-radius: 50%; background: var(--led-off); box-shadow: inset 0 -2px 3px rgba(0,0,0,.35); flex: none; display: inline-block; }
+.led.green { background: var(--led-green); box-shadow: 0 0 8px var(--led-green); }
+.led.amber { background: var(--led-amber); box-shadow: 0 0 8px var(--led-amber); }
+.led.red { background: var(--led-red); box-shadow: 0 0 8px var(--led-red); }
+.grp { display: flex; align-items: center; gap: 8px; }
+.spacer { flex: 1; }
+.btn { background: var(--key); border: 1px solid var(--edge); border-bottom-width: 3px; border-radius: 6px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
+.btn:hover { background: var(--key-hi); }
+.btn:active { border-bottom-width: 1px; transform: translateY(2px); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.brass { background: linear-gradient(180deg, #E3C462, var(--brass)); color: #2A2208; border-color: var(--brass-d); }
+.btn.on { background: var(--led-green); color: #0F2A1C; border-color: #2E8B5F; }
+.btn.warn { background: #7A2C27; color: #FBE9E7; border-color: #571E1A; }
+select, input[type=text], input[type=number], input[type=email], textarea { background: var(--paper); color: var(--ink); border: 1px solid var(--edge); border-radius: 5px; padding: 6px 8px; min-height: 36px; }
+label.small, .small { font-size: 13px; color: var(--dim); }
+
+/* main grid */
+main { display: grid; grid-template-columns: 210px 1fr 340px; min-height: 0; }
+main.nomon { grid-template-columns: 210px 1fr 0; }
+main.nomon #monCol { display: none; }
+#rail { background: var(--rail); border-right: 2px solid var(--edge); overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.chan { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent; background: transparent; text-align: left; width: 100%; min-height: 50px; }
+.chan:hover { background: rgba(255,255,255,.05); }
+body.light .chan:hover { background: rgba(0,0,0,.05); }
+.chan.sel { background: var(--paper); color: var(--ink); border-color: var(--brass); }
+.chan .num { font-family: var(--mono); font-size: 20px; color: var(--brass); text-align: center; }
+.chan.sel .num { color: var(--own); }
+.chan .who { display: flex; flex-direction: column; min-width: 0; }
+.chan .who b { font-family: var(--mono); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chan .who i { font-style: normal; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chan.sel .who i { color: var(--sys); }
+.chan .right { display: flex; align-items: center; gap: 6px; }
+.badge { min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--led-amber); color: #2A1E00; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+#railFoot { margin-top: auto; padding: 8px 4px 2px; font-size: 12px; color: var(--dim); }
+
+/* centre: the teleprinter */
+#centre { display: grid; grid-template-rows: auto 1fr auto auto auto; min-height: 0; padding: 10px 12px 8px; gap: 8px; }
+#chHead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#chPhoto { width: 54px; height: 54px; border-radius: 6px; object-fit: cover; border: 2px solid var(--brass); }
+#chTitle { display: flex; flex-direction: column; }
+#chTitle b { font-family: var(--mono); font-size: 22px; line-height: 1.1; }
+#chTitle span { font-size: 13px; color: var(--dim); }
+#chButtons { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.paper { background: var(--paper); color: var(--ink); border-radius: 4px; overflow-y: auto; min-height: 0;
+  font: 15px/1.45 var(--mono); padding: 10px 14px; white-space: pre-wrap; word-break: break-word;
+  background-image: repeating-linear-gradient(180deg, transparent 0 21.75px, var(--paper-line) 21.75px 21.75px);
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.25); }
+.paper .own { color: var(--own); }
+.paper .sys { color: var(--sys); font-style: italic; }
+.paper .err { color: var(--err); }
+.paper .ts { color: var(--sys); font-size: 12px; margin-right: 6px; }
+.paper img.pv { display: block; max-width: 320px; max-height: 240px; margin: 6px 0; border: 1px solid var(--paper-line); }
+#xfer { display: flex; align-items: center; gap: 10px; background: var(--panel2); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 10px; }
+#xfer .bar { flex: 1; height: 10px; background: var(--rail); border-radius: 5px; overflow: hidden; }
+#xfer .bar i { display: block; height: 100%; width: 0; background: var(--brass); }
+#offer { display: flex; align-items: center; gap: 10px; background: #5A4510; color: #FFF6DA; border-radius: 6px; padding: 8px 12px; }
+body.light #offer { background: #F6E7B5; color: #3B2E05; }
+#inRow { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+#inMode { min-width: 92px; }
+#inp { font: 16px var(--mono); min-height: 42px; }
+#inp.cmd { background: #FFF2C6; }
+#keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+#keys .btn { padding: 4px 6px; min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; overflow: hidden; }
+#keys .btn small { font-size: 11px; color: var(--brass); }
+#keys .btn span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* monitor */
+#monCol { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-left: 2px solid var(--edge); background: var(--panel2); }
+#monCol h2 { margin: 0; padding: 10px 12px; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+#mon { background: var(--mon-bg); color: var(--mon-ink); font: 13px/1.4 var(--mono); padding: 8px 10px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+#mon .h { color: var(--mon-head); }
+
+/* status bar */
+footer { display: flex; gap: 18px; align-items: center; padding: 5px 12px; background: var(--panel2); border-top: 2px solid var(--edge); font-size: 13px; color: var(--dim); }
+footer b { color: var(--ink-on-panel); font-weight: 600; font-family: var(--mono); }
+
+/* dialogs */
+dialog { border: 2px solid var(--brass); border-radius: 10px; padding: 0; background: var(--panel); color: var(--ink-on-panel); max-width: min(900px, 96vw); box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+dialog::backdrop { background: rgba(10,14,12,.55); }
+dialog h2 { margin: 0; padding: 12px 16px; font-size: 18px; background: var(--panel2); border-bottom: 1px solid var(--edge); display: flex; align-items: center; gap: 10px; }
+dialog h2 .x { margin-left: auto; }
+.dlgBody { padding: 14px 16px; display: grid; gap: 12px; max-height: 74vh; overflow: auto; }
+.dlgFoot { padding: 10px 16px 14px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.field { display: grid; gap: 4px; }
+.field > span { font-size: 13px; color: var(--dim); }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+table.grid { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.grid th { text-align: left; font-weight: 600; color: var(--dim); padding: 6px 8px; border-bottom: 2px solid var(--edge); position: sticky; top: 0; background: var(--panel); }
+table.grid td { padding: 6px 8px; border-bottom: 1px solid var(--edge); vertical-align: top; }
+table.grid tr.click { cursor: pointer; }
+table.grid tr.click:hover td { background: rgba(255,255,255,.05); }
+table.grid tr.unread td { font-weight: 700; }
+.mono { font-family: var(--mono); }
+.msgView { background: var(--paper); color: var(--ink); font: 14px/1.45 var(--mono); padding: 10px 12px; border-radius: 4px; white-space: pre-wrap; max-height: 40vh; overflow: auto; }
+#toast { position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); background: var(--paper); color: var(--ink); border: 2px solid var(--brass); border-radius: 8px; padding: 10px 16px; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 50; max-width: 80vw; }
+#dlgMail, #dlgLog, #dlgSettings { width: min(900px, 96vw); }
+@keyframes ring { 0%,100% { box-shadow: 0 0 0 0 rgba(242,169,0,.0); } 50% { box-shadow: 0 0 0 6px rgba(242,169,0,.55); } }
+.chan.ring { animation: ring 1s infinite; }
+@media (prefers-reduced-motion: reduce) { .chan.ring { animation: none; outline: 3px solid var(--led-amber); } }
+@media (max-width: 1100px) { main { grid-template-columns: 180px 1fr 0; } #monCol { display: none; } #keys { grid-template-columns: repeat(5, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="plate" title="World Wide Packet for the SCS PTC"><b>World Wide Packet</b><span id="plateCall">NOCALL</span></div>
+  <div class="grp">
+    <select id="baud" title="Speed of the PTC's serial port">
+      <option>9600</option><option>19200</option><option>38400</option><option selected>57600</option><option>115200</option>
+    </select>
+    <button class="btn brass" id="bPort">Connect PTC</button>
+    <span class="led" id="ledHost" title="Hostmode"></span><span class="small" id="hostTxt">PTC not connected</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="grp">
+    <button class="btn" id="bMailbox" title="When the mailbox is on, stations that connect to you can read and leave messages">Mailbox off</button>
+    <button class="btn" id="bWl" title="Winlink mail over packet: connect to a gateway or another station">Winlink</button>
+    <button class="btn" id="bMail">Messages</button>
+    <button class="btn" id="bLog">Logbook</button>
+    <button class="btn" id="bMacros">Macros</button>
+    <button class="btn" id="bSettings">Settings</button>
+    <button class="btn" id="bHelp" title="Help (F1)">Help</button>
+  </div>
+</header>
+
+<main id="main">
+  <nav id="rail" aria-label="Channels"></nav>
+
+  <section id="centre">
+    <div id="chHead">
+      <img id="chPhoto" class="hidden" alt="">
+      <div id="chTitle"><b id="chCall">Unproto</b><span id="chInfo">Monitor and CQ calls to all stations</span></div>
+      <div id="chButtons">
+        <button class="btn brass" id="bConnect">Connect…</button>
+        <button class="btn" id="bDisc">Disconnect</button>
+        <button class="btn" id="bSendText">Send text file</button>
+        <button class="btn" id="bSendBin">Send binary file</button>
+        <button class="btn" id="bCapture" title="Save everything received on this channel to a text file">Capture</button>
+        <button class="btn" id="bStation">Station</button>
+        <button class="btn brass hidden" id="bTalk" title="Take this channel over from the mailbox and talk to the caller yourself">Take over</button>
+      </div>
+    </div>
+    <div class="paper" id="paper" tabindex="0" aria-live="polite"></div>
+    <div id="xfer" class="hidden"><span id="xferTxt"></span><div class="bar"><i id="xferBar"></i></div><button class="btn warn" id="bXferStop">Stop</button></div>
+    <div id="offer" class="hidden"><span id="offerTxt"></span><span class="spacer"></span><button class="btn on" id="bOfferYes">Receive</button><button class="btn" id="bOfferNo">Refuse</button></div>
+    <div id="inRow">
+      <button class="btn" id="inMode" title="Switch between text to the other station and commands to the PTC (Esc)">Text</button>
+      <input type="text" id="inp" autocomplete="off" spellcheck="true" placeholder="Type and press Enter to send">
+      <button class="btn brass" id="bSend">Send</button>
+    </div>
+    <div id="keys"></div>
+  </section>
+
+  <aside id="monCol">
+    <h2><span class="led" id="ledMon"></span>Monitor<span class="spacer"></span><button class="btn" id="bMonClr" title="Clear the monitor">Clear</button></h2>
+    <div id="mon" tabindex="0"></div>
+  </aside>
+</main>
+
+<footer>
+  <span>GMT <b id="clkG">--:--:--</b></span>
+  <span>Local <b id="clkL">--:--:--</b></span>
+  <span id="stCh"></span>
+  <span class="spacer"></span>
+  <span id="stPoll"></span>
+  <button class="btn" id="bMonToggle" style="min-height:26px;padding:2px 10px">Hide monitor</button>
+  <button class="btn" id="bZoomOut" style="min-height:26px;padding:2px 10px" title="Smaller (Ctrl −)">A−</button>
+  <button class="btn" id="bZoomIn" style="min-height:26px;padding:2px 10px" title="Larger (Ctrl +)">A+</button>
+  <button class="btn" id="bTheme" style="min-height:26px;padding:2px 10px">Light</button>
+</footer>
+
+<!-- Connect -->
+<dialog id="dlgConnect">
+  <h2>Connect on channel <span id="dcCh"></span><button class="btn x" data-close>Close</button></h2>
+  <div class="dlgBody">
+    <label class="field"><span>Callsign</span><input type="text" id="dcCall" placeholder="G4ADF" style="text-transform:uppercase"></label>
+    <label class="field"><span>Via (digipeaters or node, optional)</span><input type="text" id="dcVia" placeholder="DB0XYZ" style="text-transform:uppercase"></label>
+    <div class="field"><span>Recent stations</span><div class="row" id="dcRecent"></div></div>
+  </div>
+  <div class="dlgFoot"><button class="btn" data-close>Cancel</button><button class="btn brass" id="dcGo">Connect</button></div>
+</dialog>
+
+<!-- Station -->
+<dialog id="dlgStation">
+  <h2>Station <span id="dsCall" class="mono"></span><button class="btn x" data-close>Close</button></h2>
+  <div class="dlgBody">
+    <div class="row"><img id="dsPhoto" alt="" style="width:120px;height:120px;object-fit:cover;border:2px solid var(--brass);border-radius:6px" class="hidden">
+      <div class="field"><span>Photo of the operator, shown when the station connects</span><div class="row"><button class="btn" id="dsPhotoAdd">Choose photo…</button><button class="btn" id="dsPhotoDel">Remove photo</button></div></div></div>
+    <div class="cols2">
+      <label class="field"><span>Name</span><input type="text" id="dsName"></label>
+      <label class="field"><span>QTH</span><input type="text" id="dsQth"></label>
+    </div>
+    <label class="field"><span>Notes</span><textarea id="dsNotes" rows="3"></textarea></label>
+    <div class="small" id="dsSeen"></div>
+  </div>
+  <div class="dlgFoot"><button class="btn" data-close>Cancel</button><button class="btn brass" id="dsSave">Save</button></div>
+</dialog>
+
+<!-- Macros -->
+<dialog id="dlgMacros">
+  <h2>Macros<button class="btn x" data-close>Close</button></h2>
+  <div class="dlgBody">
+    <div class="small">F1 to F10 send a macro on the current channel. You can use {CALL} {NAME} {MYCALL} {MYNAME} {MYQTH} {GMT} {LOCAL} {DATE}.</div>
+    <div id="mcList" style="display:grid;gap:8px"></div>
+    <div class="cols2">
+      <label class="field"><span>Login text: sent when a station connects to you (mailbox off)</span><select id="mcLogin"></select></label>
+      <div class="field"><span>CQ call on unproto</span><div class="row"><select id="mcCq"></select><span class="small">every</span><input type="number" id="mcCqMin" min="1" max="120" value="10" style="width:80px"><span class="small">minutes</span><button class="btn" id="mcCqGo">Start CQ</button></div></div>
+    </div>
+  </div>
+  <div class="dlgFoot"><button class="btn" data-close>Cancel</button><button class="btn brass" id="mcSave">Save</button></div>
+</dialog>
+
+<!-- Logbook -->
+<dialog id="dlgLog">
+  <h2>Logbook<button class="btn x" data-close>Close</button></h2>
+  <div class="dlgBody">
+    <div class="row"><input type="text" id="lgFind" placeholder="Find a callsign or name" style="flex:1"><button class="btn" id="lgCsv">Export CSV</button></div>
+    <div style="max-height:56vh;overflow:auto"><table class="grid"><thead><tr><th>Call</th><th>Name</th><th>QTH</th><th>Start (GMT)</th><th>End</th><th>Ch</th><th>Way</th></tr></thead><tbody id="lgRows"></tbody></table></div>
+    <div class="small" id="lgCount"></div>
+  </div>
+</dialog>
+
+<!-- Messages (mailbox) -->
+<dialog id="dlgMail">
+  <h2>Messages<button class="btn x" data-close>Close</button></h2>
+  <div class="dlgBody">
+    <div class="row" id="mlTabs" role="tablist">
+      <button class="btn" data-f="bbs">Mailbox</button><button class="btn" data-f="in">Winlink inbox</button><button class="btn" data-f="out">Winlink outbox</button><button class="btn" data-f="sent">Winlink sent</button>
+    </div>
+    <div style="max-height:34vh;overflow:auto"><table class="grid"><thead><tr id="mlHeadRow"><th>Nr</th><th>From</th><th>To</th><th>Date (GMT)</th><th>Title</th><th>Size</th></tr></thead><tbody id="mlRows"></tbody></table></div>
+    <div id="mlView" class="hidden">
+      <div class="row"><b id="mlHead" class="mono"></b><span class="spacer"></span><button class="btn" id="mlReply">Reply</button><button class="btn warn" id="mlDel">Erase</button></div>
+      <div class="msgView" id="mlBody"></div>
+      <div class="row" id="mlFiles"></div>
+    </div>
+    <div id="wlNew" class="hidden" style="display:grid;gap:8px">
+      <div class="cols2"><label class="field"><span>To (callsigns or e-mail addresses, separated by commas)</span><input type="text" id="wnTo"></label><label class="field"><span>Cc (optional)</span><input type="text" id="wnCc"></label></div>
+      <div class="cols2"><label class="field"><span>Subject</span><input type="text" id="wnSubj"></label>
+        <label class="field"><span>Send</span><select id="wnVia"><option value="cms">through a Winlink gateway</option><option value="p2p">directly to the station (peer to peer)</option></select></label></div>
+      <label class="field"><span>Message</span><textarea id="wnBody" rows="9"></textarea></label>
+      <div class="row"><button class="btn" id="wnAttach">Attach files…</button><span class="small" id="wnFiles">No attachments</span><span class="spacer"></span><button class="btn" id="wnCancel">Cancel</button><button class="btn brass" id="wnSave">Put in outbox</button></div>
+    </div>
+    <div id="mlNew" class="hidden" style="display:grid;gap:8px">
+      <div class="cols2"><label class="field"><span>To</span><input type="text" id="mnTo" style="text-transform:uppercase"></label><label class="field"><span>Title</span><input type="text" id="mnTitle"></label></div>
+      <label class="field"><span>Message</span><textarea id="mnBody" rows="8"></textarea></label>
+      <div class="row"><span class="spacer"></span><button class="btn" id="mnCancel">Cancel</button><button class="btn brass" id="mnSave">Save message</button></div>
+    </div>
+  </div>
+  <div class="dlgFoot"><button class="btn brass" id="mlWrite">Write message</button></div>
+</dialog>
+
+<!-- Settings -->
+<dialog id="dlgSettings">
+  <h2>Settings<button class="btn x" data-close>Close</button></h2>
+  <div class="dlgBody">
+    <div class="cols2">
+      <label class="field"><span>My callsign</span><input type="text" id="seCall" style="text-transform:uppercase"></label>
+      <label class="field"><span>My name</span><input type="text" id="seName"></label>
+      <label class="field"><span>My QTH</span><input type="text" id="seQth"></label>
+      <label class="field"><span>Channels (1–10)</span><input type="number" id="seY" min="1" max="10"></label>
+    </div>
+    <label class="field"><span>Commands sent to the PTC after it enters hostmode, one per line (like WWPSTART.DAT)</span><textarea id="seStart" rows="4" class="mono"></textarea></label>
+    <label class="field"><span>Commands sent before leaving hostmode (like WWPCLOSE)</span><textarea id="seClose" rows="2" class="mono"></textarea></label>
+    <div class="cols2">
+      <label class="field"><span>Winlink password (leave empty for your very first connection; kept only on this PC)</span><input type="password" id="seWlPw" autocomplete="off"></label>
+      <label class="field"><span>Locator (Maidenhead)</span><input type="text" id="seLoc" placeholder="JO54NL" style="text-transform:uppercase"></label>
+    </div>
+    <label><input type="checkbox" id="seWlP2P"> Answer Winlink peer-to-peer calls: stations that connect to me can exchange Winlink mail</label>
+    <label class="field"><span>Mailbox greeting (leave empty for the standard text)</span><textarea id="seGreet" rows="2"></textarea></label>
+    <div class="row"><label><input type="checkbox" id="seAutoBin"> Receive binary files without asking</label>
+      <label><input type="checkbox" id="seSound"> Ring when a station connects</label>
+      <label><input type="checkbox" id="seAutoLog"> Log every connect</label>
+      <label><input type="checkbox" id="seTs"> Show times in the text</label>
+      <label title="Old DOS terminals send umlauts in code page 437"><input type="checkbox" id="seCp437"> DOS umlauts (code page 437)</label></div>
+    <div class="row"><span class="small">Folder for received files:</span><b id="seFolder" class="mono">Downloads</b><button class="btn" id="seFolderPick">Choose folder…</button></div>
+    <div class="row"><button class="btn" id="seExport">Back up everything</button><button class="btn" id="seImport">Restore a backup…</button><span class="small">Settings, macros, logbook, stations and messages in one file.</span></div>
+  </div>
+  <div class="dlgFoot"><button class="btn" data-close>Cancel</button><button class="btn brass" id="seSave">Save</button></div>
+</dialog>
+
+<!-- Help -->
+<dialog id="dlgHelp">
+  <h2>World Wide Packet – help<button class="btn x" data-close>Close</button></h2>
+  <div class="dlgBody" style="max-width:720px;line-height:1.5">
+    <p><b>Start:</b> plug in the PTC, choose its speed and click <i>Connect PTC</i>. World Wide Packet puts the PTC into hostmode (JHOST1), sets your callsign and the number of channels, and sends your start commands. Use Chrome or Edge on a PC.</p>
+    <p><b>Channels:</b> channel 0 is unproto: what you type there goes out as UI frames to all stations, and the monitor on the right shows everything heard. Channels 1 and up each carry one connection. Alt+0 to Alt+9 switch channels; a channel with new text shows a badge.</p>
+    <p><b>Connect:</b> pick a free channel, click <i>Connect…</i>, enter the callsign and, if needed, a digipeater or node. Stations that connect to you appear on the first free channel.</p>
+    <p><b>Commands:</b> press Esc or click <i>Text</i> to switch the input line to PTC commands (shown in yellow), for example <span class="mono">C DL1XYZ</span>, <span class="mono">D</span>, <span class="mono">L</span> or <span class="mono">T 25</span>. A line that starts with a colon is always a command.</p>
+    <p><b>Macros:</b> F1 to F10. Edit them under <i>Macros</i>, where you also choose a login text and the CQ call.</p>
+    <p><b>Files:</b> <i>Send text file</i> sends a text file line by line. <i>Send binary file</i> sends any file 8-bit clean with the AutoBIN header and CRC (#BIN#), as used by most packet terminals and BBSs. Incoming binary files are offered at the bottom of the window, then saved to your folder. <i>Capture</i> writes everything received on the channel into a text file.</p>
+    <p><b>Winlink:</b> click <i>Winlink</i>, choose a packet gateway (usually a callsign ending in -10) or another station, and click <i>Connect and exchange mail</i>. World Wide Packet logs in with your Winlink password (new users: connect once without a password – Winlink creates your account and sends the password to your inbox), sends your outbox and collects your mail, then disconnects. Messages, attachments and the outbox are under <i>Messages</i>. With <i>Answer Winlink peer-to-peer calls</i> on, other stations can exchange Winlink mail with you directly.</p>
+    <p><b>Mailbox:</b> switch it on and stations that connect to you get the World Wide Packet maildrop: (D)ir, (R)ead, (W)rite, (E)rase, (T)alk, (H)elp, (Q)uit. <i>Take over</i> lets you talk to a caller yourself. <i>Messages</i> shows and edits the stored messages.</p>
+  </div>
+</dialog>
+
+<dialog id="dlgWl">
+  <h2>Winlink mail<button class="btn x" data-close>Close</button></h2>
+  <div class="dlgBody">
+    <div class="small" id="wlSummary"></div>
+    <div class="field"><span>Connect to</span>
+      <div class="row"><label><input type="radio" name="wlKind" value="cms" checked> a Winlink packet gateway (RMS)</label><label><input type="radio" name="wlKind" value="p2p"> another station, peer to peer</label></div></div>
+    <div class="cols2">
+      <label class="field"><span>Callsign</span><input type="text" id="wlCall" placeholder="DB0XYZ-10" style="text-transform:uppercase"></label>
+      <label class="field"><span>Via (digipeaters or node, optional)</span><input type="text" id="wlVia" style="text-transform:uppercase"></label>
+    </div>
+    <div class="field"><span>Saved gateways and stations</span><div class="row" id="wlSaved"></div></div>
+  </div>
+  <div class="dlgFoot"><button class="btn" id="wlCompose">Write a Winlink message</button><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn brass" id="wlGo">Connect and exchange mail</button></div>
+</dialog>
+
+<div id="toast" class="hidden" role="status"></div>
+<input type="file" id="fileAttach" class="hidden" multiple>
+<input type="file" id="fileText" class="hidden" accept=".txt,.asc,.log,.dat,.ini,text/*">
+<input type="file" id="fileBin" class="hidden">
+<input type="file" id="filePhoto" class="hidden" accept="image/*">
+<input type="file" id="fileRestore" class="hidden" accept=".json">
+<script>
+'use strict';
+/* ============================================================
+   World Wide Packet for the SCS PTC – browser edition
+   (C) DJ0CU. WA8DED hostmode over Web Serial.
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pad = n => String(n).padStart(2, '0');
+const gmt = (d = new Date()) => pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+const local = (d = new Date()) => pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+const gdate = (d = new Date()) => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const bin2str = a => { let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return s; };
+const str2bin = s => Uint8Array.from(s, c => c.charCodeAt(0) & 255);
+const baseCall = c => String(c || '').toUpperCase().replace(/-\d+$/, '').trim();
+
+/* ---------- settings ---------- */
+const DEF = {
+  call: '', name: '', qth: '', Y: 7, baud: '57600',
+  start: 'M UISC\nT 25', close: '', greet: '',
+  autoBin: false, sound: true, autoLog: true, ts: false, theme: 'dark', zoom: 1, mon: true,
+  macros: [
+    { n: 'Hello', t: 'Hello {NAME}, good to see you on packet. Name here is {MYNAME}, QTH {MYQTH}.' },
+    { n: 'CQ', t: 'CQ CQ CQ de {MYCALL} – World Wide Packet, QRV for connects. {GMT} GMT' },
+    { n: 'Time', t: 'Time here: {LOCAL} local, {GMT} GMT, {DATE}' },
+    { n: 'Bye', t: 'Many thanks for the QSO {NAME}, 73 de {MYCALL}' },
+    { n: '', t: '' }, { n: '', t: '' }, { n: '', t: '' }, { n: '', t: '' }, { n: '', t: '' }, { n: '', t: '' }],
+  login: 0, cq: 2, cqMin: 10, recent: []
+};
+let S = Object.assign({}, DEF);
+try { Object.assign(S, JSON.parse(localStorage.getItem('wwp') || '{}')); } catch (e) { }
+const saveS = () => { try { localStorage.setItem('wwp', JSON.stringify(S)); } catch (e) { } };
+
+/* ---------- IndexedDB: logbook, stations, mail, photos, folder ---------- */
+const DB = { db: null };
+DB.open = () => new Promise((res, rej) => {
+  const r = indexedDB.open('wwp', 2);
+  r.onupgradeneeded = e => {
+    const d = r.result;
+    if (e.oldVersion < 1) {
+      d.createObjectStore('log', { keyPath: 'id', autoIncrement: true });
+      d.createObjectStore('mail', { keyPath: 'nr', autoIncrement: true });
+      d.createObjectStore('station', { keyPath: 'call' });
+      d.createObjectStore('kv');
+    }
+    if (e.oldVersion < 2) d.createObjectStore('wl', { keyPath: 'mid' });
+  };
+  r.onsuccess = () => { DB.db = r.result; res(); };
+  r.onerror = () => rej(r.error);
+});
+const tx = (store, mode, fn) => new Promise((res, rej) => {
+  const t = DB.db.transaction(store, mode), s = t.objectStore(store); let out;
+  const r = fn(s); if (r) r.onsuccess = () => { out = r.result; };
+  t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+});
+DB.all = store => tx(store, 'readonly', s => s.getAll());
+DB.get = (store, k) => tx(store, 'readonly', s => s.get(k));
+DB.put = (store, v, k) => tx(store, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k));
+DB.del = (store, k) => tx(store, 'readwrite', s => s.delete(k));
+DB.clear = store => tx(store, 'readwrite', s => s.clear());
+
+/* ---------- small UI helpers ---------- */
+let toastT;
+function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.add('hidden'), ms); }
+function ring() {
+  if (!S.sound) return;
+  try { const a = new (window.AudioContext || window.webkitAudioContext)(); const o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime);
+    o.start(); o.frequency.setValueAtTime(1175, a.currentTime + .15); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .45); o.stop(a.currentTime + .5); } catch (e) { }
+}
+document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) c.closest('dialog').close(); });
+function expand(t, ch) {
+  const st = ch && ch.station || {}, d = new Date();
+  return t.replace(/\{CALL\}/gi, ch && ch.call || '').replace(/\{NAME\}/gi, st.name || 'OM').replace(/\{MYCALL\}/gi, S.call)
+    .replace(/\{MYNAME\}/gi, S.name).replace(/\{MYQTH\}/gi, S.qth).replace(/\{GMT\}/gi, gmt(d).slice(0, 5))
+    .replace(/\{LOCAL\}/gi, local(d).slice(0, 5)).replace(/\{DATE\}/gi, gdate(d));
+}
+
+/* ============================================================
+   Serial port and WA8DED hostmode
+   ============================================================ */
+const ser = { port: null, reader: null, writer: null, buf: [], wake: null, open: false, host: false };
+const H = { busy: Promise.resolve(), poll255: true, polls: 0, fails: 0, last: 0 };
+
+async function portWrite(bytes) { if (ser.writer) await ser.writer.write(bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes)); }
+async function readLoop() {
+  while (ser.open && ser.port && ser.port.readable) {
+    ser.reader = ser.port.readable.getReader();
+    try {
+      for (;;) { const { value, done } = await ser.reader.read(); if (done) break;
+        for (const b of value) ser.buf.push(b);
+        if (ser.wake) { const w = ser.wake; ser.wake = null; w(); } }
+    } catch (e) { } finally { try { ser.reader.releaseLock(); } catch (e) { } }
+    if (!ser.open) break;
+    await sleep(50);
+  }
+}
+const waitData = ms => new Promise(r => { const t = setTimeout(() => { ser.wake = null; r(); }, ms); ser.wake = () => { clearTimeout(t); r(); }; });
+async function readFor(ms) { const end = Date.now() + ms; while (Date.now() < end) await waitData(end - Date.now()); const s = bin2str(Uint8Array.from(ser.buf)); ser.buf = []; return s; }
+
+// parse one hostmode answer from ser.buf; returns null if incomplete
+function parseAnswer() {
+  const b = ser.buf;
+  if (b.length < 2) return null;
+  const ch = b[0], code = b[1];
+  if (code === 0) { b.splice(0, 2); return { ch, code, data: '' }; }
+  if (code >= 1 && code <= 5) {
+    const z = b.indexOf(0, 2); if (z < 0) return null;
+    const data = bin2str(Uint8Array.from(b.slice(2, z))); b.splice(0, z + 1); return { ch, code, data };
+  }
+  if (code === 6 || code === 7) {
+    if (b.length < 3) return null; const n = b[2] + 1;
+    if (b.length < 3 + n) return null;
+    const data = bin2str(Uint8Array.from(b.slice(3, 3 + n))); b.splice(0, 3 + n); return { ch, code, data };
+  }
+  b.shift(); return { ch, code: -1, data: '' };     // out of step
+}
+// one hostmode exchange: frame out, answer back. Exchanges never overlap.
+function host(ch, code, data) {
+  const run = async () => {
+    if (!ser.host) throw new Error('not in hostmode');
+    const d = typeof data === 'string' ? str2bin(data) : data;
+    if (!d.length || d.length > 256) throw new Error('frame length');
+    await portWrite([ch, code, d.length - 1, ...d]);
+    const end = Date.now() + 2500;
+    for (;;) {
+      const a = parseAnswer(); if (a) { H.fails = 0; H.last = Date.now(); return a; }
+      if (Date.now() > end) { H.fails++; throw new Error('PTC does not answer'); }
+      await waitData(end - Date.now());
+    }
+  };
+  const p = H.busy.then(run, run); H.busy = p.catch(() => { }); return p;
+}
+const cmd = (ch, t) => host(ch, 1, t);
+
+async function connectPort() {
+  if (!('serial' in navigator)) { toast('This browser cannot reach serial ports. Please use Chrome or Edge on a PC.', 6000); return; }
+  try {
+    const ports = await navigator.serial.getPorts();
+    ser.port = ports.length === 1 && S.lastPortOk ? ports[0] : await navigator.serial.requestPort();
+    await ser.port.open({ baudRate: +$('baud').value, bufferSize: 16384 });
+  } catch (e) { if (e.name !== 'NotFoundError') toast('Could not open the port: ' + e.message, 6000); ser.port = null; return; }
+  S.baud = $('baud').value; S.lastPortOk = true; saveS();
+  ser.open = true; ser.writer = ser.port.writable.getWriter(); ser.buf = [];
+  readLoop();
+  setHost('amber', 'Looking for the PTC…');
+  if (await enterHost()) await afterHost();
+  else { setHost('red', 'No PTC answer – check speed and cable'); }
+  updPortBtn();
+}
+async function enterHost() {
+  ser.host = false; ser.buf = [];
+  // Is the PTC talking text (terminal mode)?
+  await portWrite(str2bin('\r'));
+  let t = await readFor(500);
+  if (/cmd:|pac:|\*\*\*|:\s*$/i.test(t)) {
+    await portWrite(str2bin('\x1bJHOST1\r'));
+    t = await readFor(400); ser.buf = [];
+  } else {
+    // possibly already in hostmode but out of step: resync with ^A until the PTC says INVALID
+    let synced = false;
+    for (let i = 0; i < 40 && !synced; i++) {
+      await portWrite([1]); await waitData(70);
+      if (ser.buf.length >= 3 && ser.buf[1] === 2) { await readFor(150); synced = true; }
+      else if (ser.buf.length >= 2 && ser.buf[1] === 0) { await readFor(100); synced = true; }
+    }
+    if (!synced) { await portWrite(str2bin('\x1b\rJHOST1\r')); await readFor(400); }
+    ser.buf = [];
+  }
+  ser.host = true;
+  try { const a = await cmd(0, 'I'); if (a.code === 1 || a.code === 0) return true; } catch (e) { }
+  ser.host = false; return false;
+}
+async function afterHost() {
+  setHost('green', 'Hostmode');
+  if (S.call) await cmd(0, 'I ' + S.call).catch(() => { });
+  else { const a = await cmd(0, 'I').catch(() => null); if (a && a.data && !/NOCALL/i.test(a.data)) { S.call = a.data.trim().toUpperCase(); saveS(); } }
+  await cmd(0, 'Y ' + S.Y).catch(() => { });
+  for (const l of (S.start || '').split(/\r?\n/)) if (l.trim()) { const a = await cmd(0, l.trim()).catch(() => null); if (a && a.code === 2) sysLine(chans[0], 'PTC: ' + l.trim() + ' – ' + a.data, 'err'); }
+  // channels already connected before we started?
+  for (let i = 1; i <= S.Y; i++) { const a = await cmd(i, 'C').catch(() => null); const m = a && /CONNECTED to (\S+)/i.exec(a.data); if (m) linkUp(chans[i], m[1], false, true); }
+  updPlate();
+  sysLine(chans[0], 'PTC in hostmode, ' + S.Y + ' channels, callsign ' + (S.call || '(none set)'));
+  pollLoop();
+}
+async function disconnectPort() {
+  stopPoll = true;
+  if (ser.host) {
+    for (const l of (S.close || '').split(/\r?\n/)) if (l.trim()) await cmd(0, l.trim()).catch(() => { });
+    await cmd(0, 'JHOST0').catch(() => { });
+  }
+  ser.host = false; ser.open = false;
+  try { if (ser.reader) await ser.reader.cancel(); } catch (e) { }
+  try { ser.writer.releaseLock(); } catch (e) { }
+  try { await ser.port.close(); } catch (e) { }
+  ser.port = null; setHost('', 'PTC not connected'); updPortBtn();
+}
+function setHost(c, t) { $('ledHost').className = 'led' + (c ? ' ' + c : ''); $('hostTxt').textContent = t; }
+function updPortBtn() { $('bPort').textContent = ser.open ? 'Release PTC' : 'Connect PTC'; $('bPort').classList.toggle('brass', !ser.open); }
+
+/* ---------- polling ---------- */
+let stopPoll = false, polling = false;
+async function pollLoop() {
+  if (polling) return; polling = true; stopPoll = false;
+  let tick = 0;
+  while (!stopPoll && ser.host) {
+    let got = 0;
+    try {
+      await sendQueued();
+      got = await pollOnce();
+      if (++tick % 5 === 0 || chans.some(c => c.txq.length || c.unsent)) await statusOnce();
+      H.polls++;
+    } catch (e) {
+      setHost('red', 'PTC does not answer');
+      if (H.fails > 4) { await sleep(1000); if (await enterHost()) setHost('green', 'Hostmode'); }
+    }
+    if (!got) await sleep(150);
+    $('stPoll').textContent = 'Polls ' + H.polls;
+    $('ledHost').className = 'led ' + (H.fails ? 'red' : (H.polls % 2 ? 'green' : 'amber'));
+    if (H.fails) $('hostTxt').textContent = 'PTC does not answer'; else if ($('hostTxt').textContent !== 'Hostmode') $('hostTxt').textContent = 'Hostmode';
+  }
+  polling = false;
+}
+async function pollOnce() {
+  let list = [];
+  if (H.poll255) {
+    const a = await host(255, 1, 'G');
+    if (a.code === 1) list = Array.from(str2bin(a.data)).map(x => x - 1).filter(x => x >= 0 && x <= S.Y);
+    else if (a.code === 2) H.poll255 = false;
+  }
+  if (!H.poll255) for (let i = 0; i <= S.Y; i++) list.push(i);
+  let got = 0;
+  for (const ch of list) {
+    for (let k = 0; k < 40; k++) {
+      const a = await host(ch, 1, 'G');
+      if (a.code === 0) break;
+      got++; onAnswer(a);
+    }
+  }
+  return got;
+}
+async function statusOnce() {
+  for (const c of chans) {
+    if (!c.n || (c.state === 'free' && !c.txq.length)) continue;
+    const a = await host(c.n, 1, 'L');
+    if (a.code === 1) { const f = a.data.trim().split(/\s+/).map(Number); c.unsent = (f[2] || 0) + (f[3] || 0); c.lstate = f[5]; }
+  }
+  updStatusBar();
+}
+// send queued info frames, at most 4 outstanding per channel
+async function sendQueued() {
+  for (const c of chans) {
+    while (c.txq.length && (c.n === 0 || c.unsent < 4)) {
+      const f = c.txq.shift();
+      const a = await host(c.n, 0, f);
+      if (a.code === 2) { sysLine(c, a.data, 'err'); c.txq = []; break; }
+      c.unsent++; c.sentBytes += f.length;
+      if (c.onSent) c.onSent(f.length);
+    }
+  }
+}
+
+/* ---------- answers from the PTC ---------- */
+let monPending = null;
+function onAnswer(a) {
+  const c = chans[a.ch];
+  switch (a.code) {
+    case 1: if (c) sysLine(c, a.data); break;
+    case 2: if (c) sysLine(c, a.data, 'err'); break;
+    case 3: if (c) linkStatus(c, a.data); break;
+    case 4: monLine(a.data, null); break;
+    case 5: monPending = a.data; break;
+    case 6: monLine(monPending || '', a.data); monPending = null; break;
+    case 7: if (c) received(c, a.data); break;
+  }
+}
+function linkStatus(c, t) {
+  let m;
+  if ((m = /CONNECTED to (\S+)(?:\s+via\s+(.+))?/i.exec(t)) && !/DISCONNECTED/i.test(t)) { linkUp(c, m[1], c.state === 'setup'); return; }
+  if (/DISCONNECTED|LINK FAILURE|BUSY/i.test(t)) { linkDown(c, t); return; }
+  sysLine(c, t.trim());
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   Channels
+   ============================================================ */
+const chans = [];
+let cur = 0;
+function makeChan(n) {
+  const el = document.createElement('div'); el.className = 'paperBuf';
+  return { n, call: '', state: n ? 'free' : 'unproto', since: 0, incoming: false, unread: 0, txq: [], unsent: 0, sentBytes: 0,
+    lines: [], done: [], partial: '', station: null, mb: null, bin: null, binTx: null, capture: null, frag: '', el };
+}
+function buildChans() {
+  chans.length = 0; for (let i = 0; i <= S.Y; i++) chans.push(makeChan(i));
+  const r = $('rail'); r.innerHTML = '';
+  for (const c of chans) {
+    const b = document.createElement('button'); b.className = 'chan'; b.id = 'rail' + c.n;
+    b.innerHTML = `<span class="num">${c.n}</span><span class="who"><b></b><i></i></span><span class="right"><span class="badge hidden"></span><span class="led"></span></span>`;
+    b.onclick = () => select(c.n); r.appendChild(b); c.rail = b; railUpd(c);
+  }
+  const f = document.createElement('div'); f.id = 'railFoot'; f.textContent = 'Alt+0 … Alt+' + Math.min(9, S.Y) + ' switch channels'; r.appendChild(f);
+}
+function railUpd(c) {
+  const b = c.rail; if (!b) return;
+  const who = b.querySelector('b'), sub = b.querySelector('i'), led = b.querySelector('.led'), badge = b.querySelector('.badge');
+  if (c.n === 0) { who.textContent = 'Unproto'; sub.textContent = 'CQ to all · monitor'; led.className = 'led ' + (ser.host ? 'green' : ''); }
+  else {
+    who.textContent = c.call || 'free';
+    sub.textContent = c.wl ? 'Winlink' : c.wlPending ? 'Winlink…' : c.mb ? 'mailbox' : c.state === 'conn' ? (c.station && c.station.name ? c.station.name : (c.incoming ? 'called you' : 'connected')) : c.state === 'setup' ? 'connecting…' : c.state === 'disc' ? 'disconnecting…' : '';
+    if (c.bin || c.binTx) sub.textContent = 'file transfer';
+    led.className = 'led ' + (c.state === 'conn' ? 'green' : c.state === 'setup' || c.state === 'disc' ? 'amber' : '');
+  }
+  badge.textContent = c.unread; badge.classList.toggle('hidden', !c.unread || c.n === cur);
+  b.classList.toggle('sel', c.n === cur);
+}
+function select(n) {
+  if (!chans[n]) return;
+  cur = n; const c = chans[n]; c.unread = 0; c.rail && c.rail.classList.remove('ring');
+  chans.forEach(railUpd);
+  const p = $('paper'); p.replaceChildren(c.el); p.scrollTop = p.scrollHeight;
+  headUpd(); offerUpd(); xferUpd();
+  $('inp').focus();
+}
+function headUpd() {
+  const c = chans[cur];
+  const conn = c.state === 'conn';
+  $('chCall').textContent = c.n === 0 ? 'Unproto' : (c.call || 'Channel ' + c.n);
+  let info;
+  if (c.n === 0) info = 'Text you send here goes out as UI frames to ' + (S.unproto || 'CQ') + '. The monitor shows everything heard.';
+  else if (c.state === 'free') info = 'Free – click Connect… or wait for a call';
+  else if (c.state === 'setup') info = 'Connecting…';
+  else { const st = c.station || {}; info = [st.name, st.qth].filter(Boolean).join(', ');
+    info = (info ? info + ' – ' : '') + (c.mb ? 'in the mailbox' : 'connected') + ' since ' + gmt(new Date(c.since)).slice(0, 5) + ' GMT'; }
+  $('chInfo').textContent = info;
+  $('bConnect').classList.toggle('hidden', c.n === 0 || c.state !== 'free');
+  $('bDisc').classList.toggle('hidden', c.n === 0 || c.state === 'free');
+  for (const id of ['bSendText', 'bSendBin']) $(id).classList.toggle('hidden', !conn);
+  $('bSendText').classList.toggle('hidden', !(conn || c.n === 0));
+  $('bCapture').classList.toggle('hidden', c.n === 0);
+  $('bCapture').textContent = c.capture ? 'Stop capture' : 'Capture';
+  $('bCapture').classList.toggle('on', !!c.capture);
+  $('bStation').classList.toggle('hidden', !c.call);
+  $('bTalk').classList.toggle('hidden', !c.mb);
+  const ph = $('chPhoto');
+  if (c.station && c.station.photo) { ph.src = c.station.photo; ph.classList.remove('hidden'); } else ph.classList.add('hidden');
+  $('inp').placeholder = c.n === 0 ? 'Type a CQ or message to all and press Enter' : conn ? 'Type and press Enter to send to ' + c.call : 'Not connected – press Esc for PTC commands';
+}
+
+/* ---------- the paper ---------- */
+const MAXLINES = 3000;
+function addLine(c, text, cls) {
+  const d = document.createElement('div'); if (cls) d.className = cls;
+  if (S.ts && text) stamp(d);
+  if (text) d.appendChild(document.createTextNode(text));
+  c.el.appendChild(d);
+  if (cls !== 'rx' && c.open && !c.open._has) c.el.appendChild(c.open);   // keep the waiting empty line last
+  while (c.el.childNodes.length > MAXLINES) c.el.removeChild(c.el.firstChild);
+  if (c.n === cur) { const p = $('paper'); if (p.scrollHeight - p.scrollTop - p.clientHeight < 140) p.scrollTop = p.scrollHeight; }
+  return d;
+}
+function stamp(d) { const t = document.createElement('span'); t.className = 'ts'; t.textContent = gmt().slice(0, 5); d.appendChild(t); }
+function sysLine(c, t, cls) { return addLine(c, t, cls || 'sys'); }
+// received text: lines end in CR; keep the unfinished line open
+function rxText(c, t) {
+  t = t.replace(/\r\n/g, '\r').replace(/\n/g, '\r');
+  if (!c.open) { c.open = addLine(c, '', 'rx'); }
+  const parts = t.split('\r');
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i]) { if (S.ts && !c.open._has) stamp(c.open); c.open.appendChild(document.createTextNode(decodeText(parts[i]))); c.open._has = true; }
+    if (i < parts.length - 1) { c.done.push(c.open); c.open = addLine(c, '', 'rx'); }
+  }
+  if (c.n !== cur) { c.unread++; railUpd(c); }
+  else { const p = $('paper'); p.scrollTop = p.scrollHeight; }
+}
+function monLine(head, info) {
+  const m = $('mon'), d = document.createElement('div');
+  const h = document.createElement('span'); h.className = 'h'; h.textContent = gmt().slice(0, 5) + ' ' + head.trim(); d.appendChild(h);
+  if (info) d.appendChild(document.createTextNode('\n' + info.replace(/\r\n?/g, '\n').replace(/\n$/, '')));
+  m.appendChild(d); while (m.childNodes.length > 1500) m.removeChild(m.firstChild);
+  if (m.scrollHeight - m.scrollTop - m.clientHeight < 140) m.scrollTop = m.scrollHeight;
+  if (info && head) { const c0 = chans[0]; const l = addLine(c0, '', 'rx'); l.textContent = head.replace(/\s*ctl.*$/, '').trim() + ': ' + info.replace(/\r\n?/g, ' ').trim(); }
+  $('ledMon').className = 'led amber'; clearTimeout(monLine.t); monLine.t = setTimeout(() => $('ledMon').className = 'led', 600);
+}
+
+/* ---------- link up / down ---------- */
+async function stationOf(call) {
+  const b = baseCall(call);
+  const st = await DB.get('station', b).catch(() => null);
+  return st || { call: b, name: '', qth: '', notes: '', photo: '' };
+}
+function linkUp(c, call, outgoing, quiet) {
+  // everything that decides how the next received bytes are handled happens at once, before any waiting
+  c.state = 'conn'; c.call = call.toUpperCase(); c.since = Date.now(); c.incoming = !outgoing; c.unsent = 0; c.txq = []; c.open = null;
+  c.station = { call: baseCall(c.call), name: '', qth: '', notes: '', photo: '' };
+  sysLine(c, '*** Connected to ' + c.call + ' at ' + gmt() + ' GMT'); if (c.n !== cur) { c.unread++; }
+  remember(c.call);
+  if (!quiet) {
+    if (outgoing && c.wlPending) { const w = c.wlPending; c.wlPending = null; wlStart(c, w.kind, false); }
+    else if (!outgoing && S.wlP2P) { wlStart(c, 'p2p', true); }
+    else if (!outgoing) {
+      ring();
+      if (cur !== c.n) c.rail.classList.add('ring');
+      if (S.mailbox) mbStart(c);
+      else if (S.login > 0 && S.macros[S.login - 1] && S.macros[S.login - 1].t) sendText(c, expand(S.macros[S.login - 1].t, c));
+    }
+    if (cur === 0 || chans[cur].state === 'free') select(c.n);
+  }
+  railUpd(c); if (c.n === cur) headUpd(); updStatusBar();
+  // then the slower parts: station details and the logbook
+  const since = c.since;
+  stationOf(c.call).then(st => { if (c.since !== since) return; c.station = st; railUpd(c); if (c.n === cur) headUpd(); }).catch(() => { });
+  if (!quiet && S.autoLog) DB.put('log', { call: c.call, start: new Date(since).toISOString(), end: '', ch: c.n, way: outgoing ? 'out' : 'in', name: '', qth: '' })
+    .then(id => { c.logId = id; return stationOf(c.call).then(st => DB.get('log', id).then(e => { if (e && (st.name || st.qth)) { e.name = st.name; e.qth = st.qth; return DB.put('log', e); } })); }).catch(() => { });
+}
+async function linkDown(c, t) {
+  const was = c.call; c.done = [];
+  sysLine(c, '*** ' + t.replace(/^\(\d+\)\s*/, '').trim() + ' at ' + gmt() + ' GMT');
+  if (c.logId) { const e = await DB.get('log', c.logId).catch(() => null); if (e) { e.end = new Date().toISOString(); await DB.put('log', e); } c.logId = null; }
+  if (c.bin) { sysLine(c, 'Binary file ' + c.bin.name + ' incomplete: ' + c.bin.got + ' of ' + c.bin.size + ' bytes', 'err'); c.bin = null; }
+  if (c.binTx) { c.binTx.fail('link lost'); }
+  if (c.capture) await captureStop(c);
+  if (c.wl) { c.wl.close(); }
+  c.wlPending = null; c.wlProg = null;
+  c.state = 'free'; c.call = ''; c.mb = null; c.txq = []; c.unsent = 0; c.offer = null; c.station = null; c.incoming = false; c.open = null;
+  c.rail.classList.remove('ring');
+  railUpd(c); if (c.n === cur) { headUpd(); offerUpd(); xferUpd(); } updStatusBar();
+  return was;
+}
+function remember(call) { S.recent = [call, ...(S.recent || []).filter(x => x !== call)].slice(0, 12); saveS(); }
+
+/* ---------- character set: Windows (Latin-1) or DOS (code page 437) ---------- */
+const CP437 = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0';
+const FROM437 = new Map(Array.from(CP437).map((ch, i) => [ch, 128 + i]));
+function decodeText(s) { return S.cp437 ? s.replace(/[\x80-\xFF]/g, ch => CP437[ch.charCodeAt(0) - 128]) : s; }
+function encodeText(s) {
+  s = s.replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2026/g, '...');
+  return s.replace(/[^\x00-\x7F]/g, ch => { if (S.cp437) { const b = FROM437.get(ch); return b ? String.fromCharCode(b) : '?'; } return ch.charCodeAt(0) < 256 ? ch : '?'; });
+}
+
+/* ---------- sending ---------- */
+function queueBytes(c, s) { for (let i = 0; i < s.length; i += 256) c.txq.push(s.slice(i, i + 256)); }
+function sendText(c, text, echo = true) {
+  text = text.replace(/\r\n/g, '\r').replace(/\n/g, '\r');
+  if (!text.endsWith('\r')) text += '\r';
+  queueBytes(c, encodeText(text));
+  if (echo) for (const l of text.replace(/\r$/, '').split('\r')) addLine(c, l, 'own');
+  c.open = null;
+}
+async function doConnect(n, call, via) {
+  const c = chans[n]; if (!c || !n) return;
+  if (!ser.host) { toast('Connect the PTC first'); return; }
+  call = call.trim().toUpperCase(); via = (via || '').trim().toUpperCase();
+  if (!call) return;
+  c.state = 'setup'; c.call = call; railUpd(c); headUpd();
+  sysLine(c, 'Connecting to ' + call + (via ? ' via ' + via : '') + ' …');
+  const a = await cmd(n, 'C ' + call + (via ? ' ' + via.replace(/^VIA\s+/i, '').split(/[\s,]+/).join(' ') : '')).catch(e => ({ code: 2, data: e.message }));
+  if (a.code === 2) { sysLine(c, a.data, 'err'); c.state = 'free'; c.call = ''; railUpd(c); headUpd(); }
+}
+async function doDisconnect(n) {
+  const c = chans[n]; if (!c || !n || c.state === 'free') return;
+  if (c.state === 'disc') { const a = await cmd(n, 'D').catch(() => null); return; }       // second click: disconnect now
+  c.state = 'disc'; railUpd(c); headUpd();
+  const a = await cmd(n, 'D').catch(e => ({ code: 2, data: e.message }));
+  if (a.code === 2) { sysLine(c, a.data, 'err'); if (/NOT CONNECTED/i.test(a.data)) linkDown(c, 'Disconnected'); }
+}
+
+/* ---------- input line ---------- */
+let cmdMode = false; const hist = []; let histPos = -1;
+function setCmdMode(on) { cmdMode = on; $('inMode').textContent = on ? 'Command' : 'Text'; $('inp').classList.toggle('cmd', on); $('inp').placeholder = on ? 'PTC command for channel ' + cur + ', e.g. C DL1XYZ, D, L, T 25' : ''; if (!on) headUpd(); $('inp').focus(); }
+async function submit() {
+  const inp = $('inp'); let t = inp.value; if (!t) return;
+  inp.value = ''; hist.unshift(t); hist.length = Math.min(hist.length, 50); histPos = -1;
+  const c = chans[cur];
+  if (cmdMode || t.startsWith(':')) {
+    const k = t.replace(/^:/, '').trim(); if (!k) return;
+    if (!ser.host) { toast('Connect the PTC first'); return; }
+    addLine(c, '> ' + k, 'own');
+    const m = /^C\s+(\S+)(?:\s+(.*))?$/i.exec(k);
+    if (m && cur > 0 && c.state === 'free') { setCmdMode(false); return doConnect(cur, m[1], (m[2] || '').replace(/^via\s+/i, '')); }
+    if (/^D$/i.test(k) && cur > 0) { setCmdMode(false); return doDisconnect(cur); }
+    if (/^JHOST/i.test(k)) { sysLine(c, 'Use Release PTC to leave hostmode', 'err'); return; }
+    const a = await cmd(cur, k).catch(e => ({ code: 2, data: e.message }));
+    sysLine(c, a.code === 0 ? 'OK' : a.data, a.code === 2 ? 'err' : 'sys');
+    if (/^I\s+\S+/i.test(k) && cur === 0) { S.call = k.split(/\s+/)[1].toUpperCase(); saveS(); updPlate(); }
+    if (/^C\s+\S+/i.test(k) && cur === 0) { S.unproto = k.split(/\s+/).slice(1).join(' ').toUpperCase(); saveS(); headUpd(); }
+    return;
+  }
+  if (!ser.host) { toast('Connect the PTC first'); inp.value = t; return; }
+  if (cur > 0 && c.state !== 'conn') { toast('Channel ' + cur + ' is not connected. Press Esc for commands or click Connect…'); inp.value = t; return; }
+  if (c.mb && !c.mb.sysop) { c.mb.sysop = true; mbEnd(c, 'Operator ' + S.call + ' is here now.'); }
+  sendText(c, t);
+}
+$('inp').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); submit(); }
+  else if (e.key === 'Escape') { e.preventDefault(); setCmdMode(!cmdMode); }
+  else if (e.key === 'ArrowUp' && hist.length) { e.preventDefault(); histPos = Math.min(hist.length - 1, histPos + 1); $('inp').value = hist[histPos]; }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); histPos = Math.max(-1, histPos - 1); $('inp').value = histPos < 0 ? '' : hist[histPos]; }
+});
+$('inMode').onclick = () => setCmdMode(!cmdMode);
+$('bSend').onclick = submit;
+document.addEventListener('keydown', e => {
+  if (e.altKey && /^[0-9]$/.test(e.key)) { e.preventDefault(); select(+e.key); }
+  else if (/^F([1-9]|10)$/.test(e.key) && !document.querySelector('dialog[open]')) { e.preventDefault(); if (e.key === 'F1' && e.shiftKey) return $('dlgHelp').showModal(); sendMacro(+e.key.slice(1) - 1); }
+  else if (e.ctrlKey && (e.key === '+' || e.key === '=')) { e.preventDefault(); zoom(.1); }
+  else if (e.ctrlKey && e.key === '-') { e.preventDefault(); zoom(-.1); }
+});
+
+/* ---------- macros ---------- */
+function buildKeys() {
+  const k = $('keys'); k.innerHTML = '';
+  S.macros.forEach((m, i) => {
+    const b = document.createElement('button'); b.className = 'btn'; b.title = m.t || 'Empty – edit under Macros';
+    b.innerHTML = `<small>F${i + 1}</small><span>${esc(m.n || '–')}</span>`; b.disabled = !m.t;
+    b.onclick = () => sendMacro(i); k.appendChild(b);
+  });
+}
+function sendMacro(i) {
+  const m = S.macros[i]; if (!m || !m.t) return;
+  const c = chans[cur];
+  if (!ser.host) return toast('Connect the PTC first');
+  if (cur > 0 && c.state !== 'conn') return toast('Channel ' + cur + ' is not connected');
+  if (c.mb && !c.mb.sysop) { c.mb.sysop = true; mbEnd(c, 'Operator ' + S.call + ' is here now.'); }
+  sendText(c, expand(m.t, c));
+}
+let cqTimer = null;
+async function cqSend() { const m = S.macros[S.cq - 1]; if (!m || !m.t || !ser.host) return; sendText(chans[0], expand(m.t, null)); }
+function cqStart(on) {
+  clearInterval(cqTimer); cqTimer = null;
+  if (on) { cqSend(); cqTimer = setInterval(cqSend, Math.max(1, S.cqMin) * 60000); }
+  $('mcCqGo').textContent = cqTimer ? 'Stop CQ' : 'Start CQ';
+  updStatusBar();
+}
+
+/* ---------- status bar, plate, clock ---------- */
+function updStatusBar() {
+  const n = chans.filter(c => c.state === 'conn').length;
+  let t = n ? n + ' connected' : 'No connections';
+  const c = chans[cur]; if (c && c.n && c.state === 'conn') t += ' · channel ' + c.n + ': ' + c.unsent + ' frame(s) not yet acknowledged';
+  if (cqTimer) t += ' · CQ every ' + S.cqMin + ' min';
+  if (S.mailbox) t += ' · mailbox on';
+  $('stCh').textContent = t;
+}
+function updPlate() { $('plateCall').textContent = S.call || 'NOCALL'; document.title = 'World Wide Packet – ' + (S.call || 'NOCALL'); }
+setInterval(() => { const d = new Date(); $('clkG').textContent = gmt(d); $('clkL').textContent = local(d); }, 1000);
+</script>
+<script>
+'use strict';
+/* ============================================================
+   Received data: text, mailbox commands, AutoBIN binary files
+   ============================================================ */
+function crc16(bytes, crc = 0) {                     // CRC-16/XMODEM, as used by AutoBIN
+  for (let i = 0; i < bytes.length; i++) { crc ^= bytes[i] << 8; for (let k = 0; k < 8; k++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF; }
+  return crc;
+}
+function received(c, data) {
+  if (c.wl) { c.wl.feed(data); return; }
+  if (c.bin) { binData(c, data); return; }
+  if (c.capture) c.capture.push(data);
+  if (!(c.mb && !c.mb.sysop)) rxText(c, data);
+  // complete lines for the mailbox, the #BIN# header and the transfer answers
+  c.frag += data.replace(/\r\n/g, '\r').replace(/\n/g, '\r');
+  let i;
+  while ((i = c.frag.indexOf('\r')) >= 0) {
+    const line = c.frag.slice(0, i); c.frag = c.frag.slice(i + 1);
+    onRxLine(c, line);
+    if (c.bin && c.frag) { const rest = c.frag; c.frag = ''; binData(c, rest); return; }
+  }
+  if (c.mb && !c.mb.sysop && /\x1a/.test(c.frag)) { const l = c.frag.replace(/\x1a.*/, ''); c.frag = ''; onRxLine(c, l); onRxLine(c, '\x1a'); }
+  if (c.frag.length > 4000) c.frag = c.frag.slice(-1000);
+}
+const PROTO = /^(#OK#|#NO#|#ABORT#|#BIN#\d)/i;
+function onRxLine(c, line) {
+  const div = c.done.shift();
+  if (div && PROTO.test(line.trim())) div.remove();      // transfer handshakes are shown as plain sentences instead
+  line = decodeText(line);
+  const t = line.trim();
+  if (c.binTx) {
+    if (c.binTx.state === 'wait' && /^#OK#/i.test(t)) { binTxGo(c); return; }
+    if (/^#(NO|ABORT)#/i.test(t)) { c.binTx.fail(c.call + ' refused or stopped the file'); return; }
+  }
+  const m = /^#BIN#(\d+)(?:#\|(\d+))?(?:#\$([0-9A-Fa-f]+))?(?:#(.*))?$/.exec(t);
+  if (m && !(c.mb && !c.mb.sysop)) { binOffer(c, +m[1], m[2] !== undefined ? +m[2] : null, (m[4] || '').trim(), m[3]); return; }
+  if (c.mb && !c.mb.sysop) mbLine(c, line);
+}
+
+/* ---------- receiving a binary file ---------- */
+function cleanName(n) { n = String(n || '').split(/[\\/:]/).pop().replace(/[^\w.\- ]/g, '_').trim(); return n || 'file.bin'; }
+function binOffer(c, size, crc, name, date) {
+  name = cleanName(name);
+  c.offer = { size, crc, name, date };
+  sysLine(c, c.call + ' offers a binary file: ' + name + ' (' + fmtSize(size) + ')');
+  if (S.autoBin) { binAccept(c); return; }
+  if (c.n !== cur) { c.rail.classList.add('ring'); ring(); }
+  offerUpd();
+}
+function offerUpd() {
+  const c = chans[cur], o = c && c.offer;
+  $('offer').classList.toggle('hidden', !o);
+  if (o) $('offerTxt').textContent = c.call + ' wants to send you ' + o.name + ' (' + fmtSize(o.size) + ').';
+}
+function binAccept(c) {
+  const o = c.offer; if (!o) return; c.offer = null; offerUpd();
+  c.bin = { name: o.name, size: o.size, crc: o.crc, got: 0, parts: [], t0: Date.now() };
+  sendText(c, '#OK#', false);
+  sysLine(c, 'Receiving ' + o.name + ' …');
+  if (o.size === 0) binDone(c);
+  railUpd(c); xferUpd();
+}
+function binRefuse(c) { if (!c.offer) return; sysLine(c, 'Refused ' + c.offer.name); c.offer = null; sendText(c, '#NO#', false); offerUpd(); }
+function binData(c, data) {
+  const b = c.bin, need = b.size - b.got;
+  const part = data.slice(0, need);
+  b.parts.push(str2bin(part)); b.got += part.length;
+  if (c.n === cur) xferUpd();
+  if (b.got >= b.size) { binDone(c); const rest = data.slice(need); if (rest) received(c, rest); }
+}
+async function binDone(c) {
+  const b = c.bin; c.bin = null;
+  const all = new Uint8Array(b.size); let o = 0; for (const p of b.parts) { all.set(p, o); o += p.length; }
+  const crc = crc16(all), ok = b.crc === null || b.crc === crc;
+  const secs = Math.max(1, (Date.now() - b.t0) / 1000);
+  if (ok) {
+    const where = await saveFile(b.name, all);
+    const l = sysLine(c, 'Received ' + b.name + ': ' + fmtSize(b.size) + ' in ' + Math.round(secs) + ' s (' + Math.round(b.size / secs) + ' bytes/s), CRC correct – saved ' + where);
+    preview(l, b.name, all);
+    sendText(c, 'BIN-RX OK: ' + b.name + ', ' + b.size + ' bytes, CRC ' + crc, false);
+  } else {
+    sysLine(c, 'Received ' + b.name + ' but the CRC is wrong (' + crc + ', expected ' + b.crc + '). The file was not saved.', 'err');
+    sendText(c, 'BIN-RX ERROR: ' + b.name + ' CRC wrong', false);
+  }
+  railUpd(c); xferUpd();
+}
+function preview(line, name, bytes) {
+  const ext = name.split('.').pop().toLowerCase();
+  const mime = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' }[ext];
+  if (!mime) return;
+  const img = document.createElement('img'); img.className = 'pv'; img.alt = name;
+  img.src = URL.createObjectURL(new Blob([bytes], { type: mime })); line.appendChild(img);
+}
+const fmtSize = n => n < 1024 ? n + ' bytes' : n < 1048576 ? (n / 1024).toFixed(1) + ' kB' : (n / 1048576).toFixed(2) + ' MB';
+
+/* ---------- sending a binary file ---------- */
+function dosDate(d) { return (((d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate()) * 65536 + (d.getHours() << 11 | d.getMinutes() << 5 | (d.getSeconds() >> 1))) >>> 0; }
+async function binSend(c, file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const crc = crc16(bytes), name = cleanName(file.name);
+  const hdr = '#BIN#' + bytes.length + '#|' + crc + '#$' + dosDate(new Date(file.lastModified || Date.now())).toString(16).toUpperCase().padStart(8, '0') + '#' + name;
+  const t = c.binTx = { name, bytes, sent: 0, state: 'wait', t0: Date.now(),
+    fail(why) { if (c.binTx !== t) return; c.binTx = null; c.txq = []; sysLine(c, 'Sending ' + name + ' stopped: ' + why, 'err'); railUpd(c); xferUpd(); } };
+  sendText(c, hdr, false);
+  sysLine(c, 'Offering ' + name + ' (' + fmtSize(bytes.length) + ') to ' + c.call + ' – waiting for #OK# …');
+  t.timer = setTimeout(() => { if (c.binTx === t && t.state === 'wait') t.fail('no answer from ' + c.call); }, 120000);
+  railUpd(c); xferUpd();
+}
+function binTxGo(c) {
+  const t = c.binTx; clearTimeout(t.timer); t.state = 'send'; t.t0 = Date.now();
+  sysLine(c, c.call + ' accepted – sending ' + t.name);
+  const s = bin2str(t.bytes); queueBytes(c, s);
+  c.onSent = n => { if (c.binTx !== t) return; t.sent += n; if (c.n === cur) xferUpd();
+    if (t.sent >= t.bytes.length) { c.onSent = null; t.state = 'drain'; waitDrain(c, t); } };
+  if (!t.bytes.length) { c.onSent = null; waitDrain(c, t); }
+}
+async function waitDrain(c, t) {
+  while (c.binTx === t && (c.unsent > 0 || c.txq.length)) await sleep(300);
+  if (c.binTx !== t) return;
+  const secs = Math.max(1, (Date.now() - t.t0) / 1000);
+  sysLine(c, 'Sent ' + t.name + ': ' + fmtSize(t.bytes.length) + ' in ' + Math.round(secs) + ' s (' + Math.round(t.bytes.length / secs) + ' bytes/s)');
+  c.binTx = null; railUpd(c); xferUpd();
+}
+function xferUpd() {
+  const c = chans[cur]; let txt = '', pct = 0;
+  if (c && c.bin) { txt = 'Receiving ' + c.bin.name + ': ' + fmtSize(c.bin.got) + ' of ' + fmtSize(c.bin.size); pct = c.bin.size ? c.bin.got / c.bin.size : 1; }
+  else if (c && c.binTx) { const t = c.binTx; txt = t.state === 'wait' ? 'Waiting for ' + c.call + ' to accept ' + t.name : 'Sending ' + t.name + ': ' + fmtSize(t.sent) + ' of ' + fmtSize(t.bytes.length); pct = t.bytes.length ? t.sent / t.bytes.length : 1; }
+  else if (c && c.wlProg) { txt = c.wlProg.text; pct = c.wlProg.frac; }
+  else if (c && c.textTx) { txt = 'Sending text file ' + c.textTx.name + ' …'; pct = c.textTx.done / c.textTx.total; }
+  $('xfer').classList.toggle('hidden', !txt);
+  $('xferTxt').textContent = txt; $('xferBar').style.width = Math.round(pct * 100) + '%';
+}
+$('bXferStop').onclick = () => {
+  const c = chans[cur];
+  if (c.binTx) { c.binTx.fail('stopped by you'); }
+  if (c.bin) { sysLine(c, 'Stopped receiving ' + c.bin.name + ' after ' + fmtSize(c.bin.got), 'err'); c.bin = null; sendText(c, '#ABORT#', false); }
+  if (c.textTx) { c.textTx = null; c.txq = []; c.onSent = null; sysLine(c, 'Text file stopped', 'err'); }
+  railUpd(c); xferUpd();
+};
+$('bOfferYes').onclick = () => binAccept(chans[cur]);
+$('bOfferNo').onclick = () => binRefuse(chans[cur]);
+
+/* ---------- text file ---------- */
+async function textSend(c, file) {
+  const raw = new Uint8Array(await file.arrayBuffer()); let t;
+  try { t = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch (e) { t = decodeText(bin2str(raw)); }   // old files are often Latin-1 or DOS
+  t = t.replace(/\r\n/g, '\r').replace(/\n/g, '\r').replace(/\x1a+$/, '');
+  if (!t.endsWith('\r')) t += '\r';
+  c.textTx = { name: file.name, total: t.length, done: 0 };
+  sysLine(c, 'Sending text file ' + file.name + ' (' + fmtSize(t.length) + ')');
+  queueBytes(c, encodeText(t)); addLine(c, t.replace(/\r$/, '').replace(/\r/g, '\n'), 'own');
+  c.onSent = n => { if (!c.textTx) return; c.textTx.done += n; if (c.n === cur) xferUpd(); if (c.textTx.done >= c.textTx.total) { c.textTx = null; c.onSent = null; xferUpd(); } };
+  xferUpd();
+}
+
+/* ---------- capture ---------- */
+function captureStart(c) { c.capture = []; c.captureT = new Date(); sysLine(c, 'Capture on – everything received is written to a file'); headUpd(); }
+async function captureStop(c) {
+  const parts = c.capture; c.capture = null; if (!parts) return;
+  const t = parts.join('').replace(/\r\n?/g, '\r\n');
+  const d = c.captureT; const name = (c.call || 'channel' + c.n) + '_' + gdate(d).replace(/-/g, '') + '_' + gmt(d).replace(/:/g, '').slice(0, 4) + '.txt';
+  const where = await saveFile(name, str2bin(t));
+  sysLine(c, 'Capture saved: ' + name + ' (' + fmtSize(t.length) + ') ' + where);
+  if (c.n === cur) headUpd();
+}
+
+/* ---------- received files folder ---------- */
+let folder = null;
+async function loadFolder() { folder = await DB.get('kv', 'folder').catch(() => null); $('seFolder').textContent = folder ? folder.name : 'Downloads'; }
+async function saveFile(name, bytes) {
+  if (folder) {
+    try {
+      let p = await folder.queryPermission({ mode: 'readwrite' });
+      if (p !== 'granted') p = await folder.requestPermission({ mode: 'readwrite' });
+      if (p === 'granted') {
+        let n = name, k = 1; const dot = name.lastIndexOf('.');
+        for (;;) { try { await folder.getFileHandle(n); n = (dot > 0 ? name.slice(0, dot) : name) + '(' + k++ + ')' + (dot > 0 ? name.slice(dot) : ''); } catch (e) { break; } }
+        const fh = await folder.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(bytes); await w.close();
+        return 'in ' + folder.name + (n !== name ? ' as ' + n : '');
+      }
+    } catch (e) { }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  return 'to Downloads';
+}
+
+/* ============================================================
+   Mailbox (maildrop)
+   ============================================================ */
+const P = (c, t) => sendText(c, t, true);
+async function mbMessages() { return (await DB.all('mail')).sort((a, b) => a.nr - b.nr); }
+async function mbStart(c) {
+  c.mb = { state: 'cmd', sysop: false }; c.done = []; c.open = null;
+  const me = baseCall(c.call), all = await mbMessages();
+  const mine = all.filter(m => baseCall(m.to) === me && !m.read).length;
+  let t = c.call + ' de ' + S.call + '\r' + (S.greet ? expand(S.greet, c) : 'World Wide Packet mailbox' + (S.name ? ' – operator ' + S.name : '') + (S.qth ? ', ' + S.qth : '')) + '\r';
+  t += mine ? '*** ' + mine + ' new message' + (mine > 1 ? 's' : '') + ' for you – enter R to read\r' : 'No new messages for you.\r';
+  t += all.length + ' message' + (all.length === 1 ? '' : 's') + ' in the mailbox.\r';
+  P(c, t); mbPrompt(c);
+  sysLine(c, c.call + ' is in the mailbox');
+  railUpd(c); if (c.n === cur) headUpd();
+}
+const mbPrompt = c => P(c, '(D)ir (R)ead (W)rite (E)rase (T)alk (H)elp (Q)uit\rCOMMAND?>');
+function mbEnd(c, t) { if (!c.mb) return; clearTimeout(c.mb.talkT); c.mb = null; c.done = []; c.frag = ''; if (t) P(c, t); c.rail.classList.remove('ring'); railUpd(c); if (c.n === cur) headUpd(); }
+async function mbLine(c, line) {
+  const mb = c.mb; if (!mb) return;
+  addLine(c, c.call + ': ' + line, 'rx');
+  if (mb.state === 'title') { mb.title = line.trim() || '(no title)'; mb.state = 'body'; mb.body = [];
+    P(c, 'Enter the text. End with /EX on a line by itself or Ctrl-Z.'); return; }
+  if (mb.state === 'body') {
+    if (/^\s*\/EX\s*$/i.test(line) || line === '\x1a') {
+      const nr = await DB.put('mail', { from: baseCall(c.call), to: mb.to, title: mb.title, date: new Date().toISOString(), body: mb.body.join('\r\n'), read: false });
+      P(c, 'Message ' + nr + ' to ' + mb.to + ' saved. Thank you.'); mb.state = 'cmd';
+      if (baseCall(mb.to) === baseCall(S.call)) { toast('New message for you from ' + c.call); ring(); }
+      mbPrompt(c); return;
+    }
+    mb.body.push(line); return;
+  }
+  const t = line.trim(); if (!t) return;
+  const [w, arg] = [t.split(/\s+/)[0].toUpperCase(), t.split(/\s+/).slice(1).join(' ')];
+  const me = baseCall(c.call); const all = await mbMessages();
+  const may = m => baseCall(m.to) === me || baseCall(m.from) === me || m.to === 'ALL';
+  switch (w[0]) {
+    case 'H': case '?':
+      P(c, 'D        list the messages\rR n      read message n (R alone reads your new ones)\rW CALL   write a message to CALL (or ALL)\rE n      erase message n (yours only)\rT        call the operator\rQ        quit and disconnect'); break;
+    case 'D': case 'L': {
+      if (!all.length) { P(c, 'The mailbox is empty.'); break; }
+      let s = 'Nr  From     To       Date        Size  Title\r';
+      for (const m of all) s += String(m.nr).padEnd(4) + m.from.padEnd(9) + m.to.padEnd(9) + m.date.slice(0, 10) + '  ' + String(m.body.length).padStart(4) + '  ' + (m.read || baseCall(m.to) !== me ? ' ' : '*') + m.title + '\r';
+      P(c, s.replace(/\r$/, '')); break; }
+    case 'R': {
+      const list = arg ? all.filter(m => String(m.nr) === arg.replace(/\D/g, '')) : all.filter(m => baseCall(m.to) === me && !m.read);
+      if (!list.length) { P(c, arg ? 'There is no message ' + arg + '.' : 'No new messages for you.'); break; }
+      for (const m of list) {
+        if (!may(m)) { P(c, 'Message ' + m.nr + ' is private.'); continue; }
+        P(c, 'Message ' + m.nr + ' from ' + m.from + ' to ' + m.to + ', ' + m.date.slice(0, 16).replace('T', ' ') + ' GMT\rTitle: ' + m.title + '\r\r' + m.body.replace(/\r?\n/g, '\r') + '\r--- end of message ' + m.nr);
+        if (baseCall(m.to) === me && !m.read) { m.read = true; await DB.put('mail', m); }
+      }
+      break; }
+    case 'W': {
+      const to = baseCall(arg.split(/\s+/)[0] || '');
+      if (!to) { P(c, 'Who to? Example: W ' + S.call); break; }
+      mb.to = to; mb.state = 'title'; P(c, 'Title:'); return; }
+    case 'E': {
+      const m = all.find(x => String(x.nr) === arg.replace(/\D/g, ''));
+      if (!m) { P(c, 'There is no message ' + arg + '.'); break; }
+      if (baseCall(m.to) !== me && baseCall(m.from) !== me) { P(c, 'You can only erase your own messages.'); break; }
+      await DB.del('mail', m.nr); P(c, 'Message ' + m.nr + ' erased.'); break; }
+    case 'T': {
+      P(c, 'Calling the operator – please wait up to 30 seconds …');
+      sysLine(c, c.call + ' is calling you – click Take over to talk', 'err');
+      ring(); setTimeout(ring, 700); setTimeout(ring, 1400);
+      c.rail.classList.add('ring'); toast(c.call + ' on channel ' + c.n + ' is calling you', 8000);
+      clearTimeout(mb.talkT);
+      mb.talkT = setTimeout(() => { if (c.mb === mb && !mb.sysop) { P(c, 'Sorry, the operator is not available. Leave a message with W ' + S.call + '.'); c.rail.classList.remove('ring'); mbPrompt(c); } }, 30000);
+      return; }
+    case 'Q': case 'B':
+      P(c, '73 de ' + S.call + ' – thank you for calling.'); mb.state = 'bye';
+      setTimeout(() => { if (c.mb === mb) doDisconnect(c.n); }, 300); return;
+    default:
+      P(c, '>' + t + '< is not a command.');
+  }
+  mbPrompt(c);
+}
+$('bTalk').onclick = () => { const c = chans[cur]; if (!c.mb) return; c.mb.sysop = true; mbEnd(c, 'Operator ' + S.call + (S.name ? ' (' + S.name + ')' : '') + ' is here now – go ahead.'); $('inp').focus(); };
+$('bMailbox').onclick = () => { S.mailbox = !S.mailbox; saveS(); mbBtn(); updStatusBar(); };
+function mbBtn() { $('bMailbox').textContent = S.mailbox ? 'Mailbox on' : 'Mailbox off'; $('bMailbox').classList.toggle('on', !!S.mailbox); }
+</script>
+<script>
+'use strict';
+/* ============================================================
+   Buttons and dialogs
+   ============================================================ */
+$('bPort').onclick = () => ser.open ? disconnectPort() : connectPort();
+$('bConnect').onclick = () => {
+  const c = chans[cur]; if (!ser.host) return toast('Connect the PTC first');
+  $('dcCh').textContent = c.n; $('dcCall').value = ''; $('dcVia').value = '';
+  const r = $('dcRecent'); r.innerHTML = '';
+  for (const call of S.recent || []) { const b = document.createElement('button'); b.className = 'btn mono'; b.textContent = call; b.onclick = () => { $('dcCall').value = call; $('dcGo').click(); }; r.appendChild(b); }
+  if (!(S.recent || []).length) r.innerHTML = '<span class="small">Stations you connect to will be listed here.</span>';
+  $('dlgConnect').showModal(); $('dcCall').focus();
+};
+$('dcGo').onclick = () => { const call = $('dcCall').value.trim(); if (!call) return $('dcCall').focus(); $('dlgConnect').close(); doConnect(cur, call, $('dcVia').value); };
+for (const id of ['dcCall', 'dcVia']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('dcGo').click(); } });
+$('bDisc').onclick = () => doDisconnect(cur);
+$('bSendText').onclick = () => { $('fileText').value = ''; $('fileText').click(); };
+$('fileText').onchange = () => { const f = $('fileText').files[0]; if (f) textSend(chans[cur], f); };
+$('bSendBin').onclick = () => { const c = chans[cur]; if (c.binTx || c.bin) return toast('A file transfer is already running on this channel'); $('fileBin').value = ''; $('fileBin').click(); };
+$('fileBin').onchange = () => { const f = $('fileBin').files[0]; if (f) binSend(chans[cur], f); };
+$('bCapture').onclick = () => { const c = chans[cur]; c.capture ? captureStop(c) : captureStart(c); };
+$('bMonClr').onclick = () => { $('mon').innerHTML = ''; };
+$('bMonToggle').onclick = () => { S.mon = !S.mon; saveS(); monUpd(); };
+function monUpd() { $('main').classList.toggle('nomon', !S.mon); $('bMonToggle').textContent = S.mon ? 'Hide monitor' : 'Show monitor'; }
+$('bTheme').onclick = () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; saveS(); themeUpd(); };
+function themeUpd() { document.body.classList.toggle('light', S.theme === 'light'); $('bTheme').textContent = S.theme === 'light' ? 'Dark' : 'Light'; }
+function zoom(d) { S.zoom = Math.min(1.8, Math.max(.7, Math.round(((S.zoom || 1) + d) * 10) / 10)); saveS(); document.documentElement.style.zoom = S.zoom; }
+$('bZoomIn').onclick = () => zoom(.1); $('bZoomOut').onclick = () => zoom(-.1);
+$('bHelp').onclick = () => $('dlgHelp').showModal();
+
+/* ---------- station ---------- */
+let dsStation = null;
+$('bStation').onclick = async () => {
+  const c = chans[cur]; if (!c.call) return;
+  dsStation = c.station || await stationOf(c.call);
+  $('dsCall').textContent = dsStation.call; $('dsName').value = dsStation.name || ''; $('dsQth').value = dsStation.qth || ''; $('dsNotes').value = dsStation.notes || '';
+  dsPhotoShow();
+  const log = (await DB.all('log')).filter(e => baseCall(e.call) === dsStation.call);
+  $('dsSeen').textContent = log.length ? log.length + ' QSO' + (log.length > 1 ? 's' : '') + ' in the logbook, first on ' + log[0].start.slice(0, 10) : 'First QSO with this station.';
+  $('dlgStation').showModal();
+};
+function dsPhotoShow() { const p = $('dsPhoto'); if (dsStation.photo) { p.src = dsStation.photo; p.classList.remove('hidden'); } else p.classList.add('hidden'); }
+$('dsPhotoAdd').onclick = () => { $('filePhoto').value = ''; $('filePhoto').click(); };
+$('filePhoto').onchange = async () => {
+  const f = $('filePhoto').files[0]; if (!f) return;
+  const img = await createImageBitmap(f); const k = Math.min(1, 240 / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  dsStation.photo = cv.toDataURL('image/jpeg', .85); dsPhotoShow();
+};
+$('dsPhotoDel').onclick = () => { dsStation.photo = ''; dsPhotoShow(); };
+$('dsSave').onclick = async () => {
+  Object.assign(dsStation, { name: $('dsName').value.trim(), qth: $('dsQth').value.trim(), notes: $('dsNotes').value });
+  await DB.put('station', dsStation);
+  for (const c of chans) if (c.call && baseCall(c.call) === dsStation.call) { c.station = dsStation; railUpd(c); }
+  headUpd(); $('dlgStation').close();
+};
+
+/* ---------- macros ---------- */
+$('bMacros').onclick = () => {
+  const l = $('mcList'); l.innerHTML = '';
+  S.macros.forEach((m, i) => {
+    const r = document.createElement('div'); r.style.cssText = 'display:grid;grid-template-columns:42px 150px 1fr;gap:8px;align-items:center';
+    r.innerHTML = `<b class="mono" style="color:var(--brass)">F${i + 1}</b><input type="text" placeholder="Key label" value="${esc(m.n)}"><input type="text" placeholder="Text to send" value="${esc(m.t)}">`;
+    l.appendChild(r);
+  });
+  for (const [id, v] of [['mcLogin', S.login], ['mcCq', S.cq]]) {
+    const s = $(id); s.innerHTML = id === 'mcLogin' ? '<option value="0">No login text</option>' : '';
+    S.macros.forEach((m, i) => s.add(new Option('F' + (i + 1) + ' ' + (m.n || '–'), i + 1)));
+    s.value = String(v);
+  }
+  $('mcCqMin').value = S.cqMin; $('mcCqGo').textContent = cqTimer ? 'Stop CQ' : 'Start CQ';
+  $('dlgMacros').showModal();
+};
+function mcRead() {
+  const rows = $('mcList').children;
+  S.macros = Array.from(rows).map(r => { const [a, b] = r.querySelectorAll('input'); return { n: a.value.trim(), t: b.value }; });
+  S.login = +$('mcLogin').value; S.cq = +$('mcCq').value; S.cqMin = Math.max(1, +$('mcCqMin').value || 10);
+  saveS(); buildKeys();
+}
+$('mcSave').onclick = () => { mcRead(); $('dlgMacros').close(); };
+$('mcCqGo').onclick = () => { mcRead(); if (!cqTimer && !ser.host) return toast('Connect the PTC first'); cqStart(!cqTimer); };
+
+/* ---------- logbook ---------- */
+let logRows = [];
+$('bLog').onclick = async () => { logRows = (await DB.all('log')).reverse(); logShow(); $('dlgLog').showModal(); $('lgFind').focus(); };
+function logShow() {
+  const f = $('lgFind').value.trim().toUpperCase();
+  const rows = logRows.filter(e => !f || e.call.includes(f) || (e.name || '').toUpperCase().includes(f) || (e.qth || '').toUpperCase().includes(f));
+  const tm = s => s ? s.slice(0, 16).replace('T', ' ') : '';
+  $('lgRows').innerHTML = rows.slice(0, 500).map(e => `<tr><td class="mono">${esc(e.call)}</td><td>${esc(e.name || '')}</td><td>${esc(e.qth || '')}</td><td class="mono">${tm(e.start)}</td><td class="mono">${tm(e.end).slice(11)}</td><td>${e.ch}</td><td>${e.way === 'in' ? 'called me' : 'I called'}</td></tr>`).join('') || '<tr><td colspan="7" class="small">No QSOs yet. Every connect is logged here automatically.</td></tr>';
+  $('lgCount').textContent = rows.length + ' QSO' + (rows.length === 1 ? '' : 's');
+}
+$('lgFind').oninput = logShow;
+$('lgCsv').onclick = async () => {
+  const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
+  const t = 'Call,Name,QTH,Start GMT,End GMT,Channel,Direction\r\n' + logRows.map(e => [e.call, e.name, e.qth, e.start, e.end, e.ch, e.way].map(q).join(',')).join('\r\n');
+  const where = await saveFile('WWP_logbook_' + gdate().replace(/-/g, '') + '.csv', str2bin(t)); toast('Logbook saved ' + where);
+};
+
+/* ---------- messages: see the Winlink part ---------- */
+/* ---------- settings ---------- */
+$('bSettings').onclick = () => {
+  $('seCall').value = S.call; $('seName').value = S.name; $('seQth').value = S.qth; $('seY').value = S.Y;
+  $('seStart').value = S.start; $('seClose').value = S.close; $('seGreet').value = S.greet;
+  $('seWlPw').value = S.wlPw || ''; $('seLoc').value = S.loc || ''; $('seWlP2P').checked = !!S.wlP2P;
+  $('seAutoBin').checked = S.autoBin; $('seSound').checked = S.sound; $('seAutoLog').checked = S.autoLog; $('seTs').checked = S.ts; $('seCp437').checked = !!S.cp437;
+  $('dlgSettings').showModal();
+};
+$('seSave').onclick = async () => {
+  const call = $('seCall').value.trim().toUpperCase(), Y = Math.min(10, Math.max(1, +$('seY').value || 7));
+  const callChanged = call !== S.call, yChanged = Y !== S.Y;
+  if (yChanged && chans.some(c => c.state !== 'free' && c.state !== 'unproto')) { toast('Disconnect all channels before you change the number of channels'); return; }
+  Object.assign(S, { call, name: $('seName').value.trim(), qth: $('seQth').value.trim(), Y, start: $('seStart').value, close: $('seClose').value, greet: $('seGreet').value,
+    autoBin: $('seAutoBin').checked, sound: $('seSound').checked, autoLog: $('seAutoLog').checked, ts: $('seTs').checked, cp437: $('seCp437').checked,
+    wlPw: $('seWlPw').value, loc: $('seLoc').value.trim().toUpperCase(), wlP2P: $('seWlP2P').checked });
+  saveS(); updPlate(); $('dlgSettings').close();
+  if (yChanged) { buildChans(); select(0); }
+  if (ser.host) { if (callChanged && call) await cmd(0, 'I ' + call).catch(() => { }); if (yChanged) await cmd(0, 'Y ' + Y).catch(() => { }); }
+};
+$('seFolderPick').onclick = async () => {
+  if (!window.showDirectoryPicker) return toast('This browser cannot choose a folder – files go to Downloads');
+  try { const h = await window.showDirectoryPicker({ id: 'wwp', mode: 'readwrite' }); await DB.put('kv', h, 'folder'); folder = h; $('seFolder').textContent = h.name; } catch (e) { }
+};
+$('seExport').onclick = async () => {
+  const data = { app: 'World Wide Packet', version: 2, saved: new Date().toISOString(), settings: Object.assign({}, S, { wlPw: '' }), log: await DB.all('log'), station: await DB.all('station'), mail: await DB.all('mail'), wl: (await DB.all('wl')).map(m => Object.assign({}, m, { raw: m.raw ? Array.from(m.raw) : null, files: (m.files || []).map(f => ({ name: f.name, data: Array.from(f.data) })) })) };
+  const where = await saveFile('WWP_backup_' + gdate().replace(/-/g, '') + '.json', str2bin(unescape(encodeURIComponent(JSON.stringify(data)))));
+  toast('Backup saved ' + where);
+};
+$('seImport').onclick = () => { $('fileRestore').value = ''; $('fileRestore').click(); };
+$('fileRestore').onchange = async () => {
+  const f = $('fileRestore').files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'World Wide Packet') throw new Error('not a World Wide Packet backup');
+    if (!confirm('Replace settings, logbook, stations and messages with the backup from ' + (d.saved || '?').slice(0, 10) + '?')) return;
+    const pw = S.wlPw; S = Object.assign({}, DEF, d.settings, { wlPw: pw }); saveS();
+    const wl = (d.wl || []).map(m => Object.assign({}, m, { raw: m.raw ? Uint8Array.from(m.raw) : null, files: (m.files || []).map(f => ({ name: f.name, data: Uint8Array.from(f.data) })) }));
+    for (const [st, rows] of [['log', d.log], ['station', d.station], ['mail', d.mail], ['wl', wl]]) { await DB.clear(st); for (const r of rows || []) await DB.put(st, r); }
+    toast('Backup restored'); setTimeout(() => location.reload(), 800);
+  } catch (e) { toast('Could not restore: ' + e.message, 6000); }
+};
+
+/* ---------- leaving the page ---------- */
+window.addEventListener('beforeunload', e => {
+  if (chans.some(c => c.state === 'conn')) { e.preventDefault(); e.returnValue = ''; }
+  else if (ser.host) { try { ser.writer.write(Uint8Array.from([0, 1, 5, ...str2bin('JHOST0')])); } catch (x) { } }
+});
+
+</script>
+<script>
+'use strict';
+const WL = (() => {
+'use strict';
+  const PCODE = Uint8Array.from([0,32,48,64,80,88,96,104,112,120,128,136,144,148,152,156,160,164,168,172,176,180,184,188,192,194,196,198,200,202,204,206,208,210,212,214,216,218,220,222,224,226,228,230,232,234,236,238,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255]);
+  const PLEN = Uint8Array.from([3,4,4,4,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6,6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8]);
+  const DCODE = Uint8Array.from([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,9,9,9,9,9,9,9,9,10,10,10,10,10,10,10,10,11,11,11,11,11,11,11,11,12,12,12,12,13,13,13,13,14,14,14,14,15,15,15,15,16,16,16,16,17,17,17,17,18,18,18,18,19,19,19,19,20,20,20,20,21,21,21,21,22,22,22,22,23,23,23,23,24,24,25,25,26,26,27,27,28,28,29,29,30,30,31,31,32,32,33,33,34,34,35,35,36,36,37,37,38,38,39,39,40,40,41,41,42,42,43,43,44,44,45,45,46,46,47,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63]);
+  const DLEN = Uint8Array.from([3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8]);
+  const CRCTAB = Uint16Array.from([0,4129,8258,12387,16516,20645,24774,28903,33032,37161,41290,45419,49548,53677,57806,61935,4657,528,12915,8786,21173,17044,29431,25302,37689,33560,45947,41818,54205,50076,62463,58334,9314,13379,1056,5121,25830,29895,17572,21637,42346,46411,34088,38153,58862,62927,50604,54669,13907,9842,5649,1584,30423,26358,22165,18100,46939,42874,38681,34616,63455,59390,55197,51132,18628,22757,26758,30887,2112,6241,10242,14371,51660,55789,59790,63919,35144,39273,43274,47403,23285,19156,31415,27286,6769,2640,14899,10770,56317,52188,64447,60318,39801,35672,47931,43802,27814,31879,19684,23749,11298,15363,3168,7233,60846,64911,52716,56781,44330,48395,36200,40265,32407,28342,24277,20212,15891,11826,7761,3696,65439,61374,57309,53244,48923,44858,40793,36728,37256,33193,45514,41451,53516,49453,61774,57711,4224,161,12482,8419,20484,16421,28742,24679,33721,37784,41979,46042,49981,54044,58239,62302,689,4752,8947,13010,16949,21012,25207,29270,46570,42443,38312,34185,62830,58703,54572,50445,13538,9411,5280,1153,29798,25671,21540,17413,42971,47098,34713,38840,59231,63358,50973,55100,9939,14066,1681,5808,26199,30326,17941,22068,55628,51565,63758,59695,39368,35305,47498,43435,22596,18533,30726,26663,6336,2273,14466,10403,52093,56156,60223,64286,35833,39896,43963,48026,19061,23124,27191,31254,2801,6864,10931,14994,64814,60687,56684,52557,48554,44427,40424,36297,31782,27655,23652,19525,15522,11395,7392,3265,61215,65342,53085,57212,44955,49082,36825,40952,28183,32310,20053,24180,11923,16050,3793,7920]);
+  /* ---------- LZHUF (Okumura/Yoshizaki), ported from wl2k-go (MIT) ---------- */
+  const N = 2048, F = 60, TH = 2, NIL = N, NC = 256 - TH + F, T = NC * 2 - 1, R = T - 1, MAXF = 0x8000;
+  function Tree() {
+    const z = { freq: new Uint32Array(T + 1), prnt: new Int32Array(T + NC), son: new Int32Array(T), dad: new Int32Array(N + 1),
+      lson: new Int32Array(N + 1), rson: new Int32Array(N + 257), text: new Uint8Array(N + F - 1), ml: 0, mp: 0 };
+    for (let i = 0; i < NC; i++) { z.freq[i] = 1; z.son[i] = i + T; z.prnt[i + T] = i; }
+    for (let i = 0, j = NC; j <= R; i += 2, j++) { z.freq[j] = z.freq[i] + z.freq[i + 1]; z.son[j] = i; z.prnt[i] = j; z.prnt[i + 1] = j; }
+    z.freq[T] = 0xffff; z.prnt[R] = 0;
+    return z;
+  }
+  function initTree(z) { for (let i = N + 1; i <= N + 256; i++) z.rson[i] = NIL; for (let i = 0; i < N; i++) z.dad[i] = NIL; }
+  function deleteNode(z, p) {
+    const { dad, lson, rson } = z;
+    if (dad[p] === NIL) return;
+    let q;
+    if (rson[p] === NIL) q = lson[p];
+    else if (lson[p] === NIL) q = rson[p];
+    else {
+      q = lson[p];
+      if (rson[q] !== NIL) {
+        while (rson[q] !== NIL) q = rson[q];
+        rson[dad[q]] = lson[q]; dad[lson[q]] = dad[q];
+        lson[q] = lson[p]; dad[lson[p]] = q;
+      }
+      rson[q] = rson[p]; dad[rson[p]] = q;
+    }
+    dad[q] = dad[p];
+    if (rson[dad[p]] === p) rson[dad[p]] = q; else lson[dad[p]] = q;
+    dad[p] = NIL;
+  }
+  function insertNode(z, r) {
+    const { dad, lson, rson, text } = z;
+    let i, cmp = 1, p = N + 1 + text[r];
+    rson[r] = lson[r] = NIL; z.ml = 0;
+    for (;;) {
+      if (cmp >= 0) { if (rson[p] !== NIL) p = rson[p]; else { rson[p] = r; dad[r] = p; return; } }
+      else { if (lson[p] !== NIL) p = lson[p]; else { lson[p] = r; dad[r] = p; return; } }
+      for (i = 1; i < F; i++) { cmp = text[r + i] - text[p + i]; if (cmp !== 0) break; }
+      if (i > TH) {
+        if (i > z.ml) { z.mp = ((r - p) & (N - 1)) - 1; z.ml = i; if (z.ml >= F) break; }
+        if (i === z.ml) { const c = ((r - p) & (N - 1)) - 1; if (c < z.mp) z.mp = c; }
+      }
+    }
+    dad[r] = dad[p]; lson[r] = lson[p]; rson[r] = rson[p];
+    dad[lson[p]] = r; dad[rson[p]] = r;
+    if (rson[dad[p]] === p) rson[dad[p]] = r; else lson[dad[p]] = r;
+    dad[p] = NIL;
+  }
+  function reconst(z) {
+    const { freq, son, prnt } = z;
+    for (let i = 0, j = 0; i < T; i++) if (son[i] >= T) { freq[j] = (freq[i] + 1) >>> 1; son[j] = son[i]; j++; }
+    for (let i = 0, j = NC; j < T; i += 2, j++) {
+      freq[j] = freq[i] + freq[i + 1];
+      const first = freq[j]; let k;
+      for (k = j; first < freq[k - 1]; k--);
+      const last = j - k;
+      freq.copyWithin(k + 1, k, k + last); freq[k] = first;
+      son.copyWithin(k + 1, k, k + last); son[k] = i;
+    }
+    for (let i = 0; i < T; i++) { const k = son[i]; if (k >= T) prnt[k] = i; else { prnt[k + 1] = i; prnt[k] = i; } }
+  }
+  function update(z, c) {
+    const { freq, son, prnt } = z;
+    if (freq[R] === MAXF) reconst(z);
+    c = prnt[c + T];
+    for (;;) {
+      freq[c]++;
+      if (freq[c] <= freq[c + 1] || freq.length <= c + 2) { if ((c = prnt[c]) === 0) break; continue; }
+      let l = c + 1; const k = freq[c];
+      while (k > freq[l + 1]) l++;
+      freq[c] = freq[l]; freq[l] = k;
+      const i = son[c]; prnt[i] = l; if (i < T) prnt[i + 1] = l;
+      const j = son[l]; son[l] = i; prnt[j] = c; if (j < T) prnt[j + 1] = c;
+      son[c] = j;
+      if ((c = prnt[l]) === 0) break;
+    }
+  }
+  function crcAug(bytes) {                 // CRC-16 as wl2k-go computes it (table, two zero bytes appended)
+    let s = 0;
+    const step = c => { s = (((s << 8) & 0xff00) ^ CRCTAB[(s >> 8) & 0xff] ^ c) & 0xffff; };
+    for (let i = 0; i < bytes.length; i++) step(bytes[i]);
+    step(0); step(0); return s;
+  }
+  function encode(data, b2 = true) {
+    const z = Tree(); initTree(z);
+    const out = []; let putbuf = 0, putlen = 0, len = 0, r = N - F, s = 0, lastML = 0, pre = false, size = 0;
+    for (let i = 0; i < r; i++) z.text[i] = 32;
+    const putCode = (l, c) => {
+      putbuf = (putbuf | (c >>> putlen)) & 0xffff; putlen += l;
+      if (putlen < 8) return;
+      out.push((putbuf >>> 8) & 255); putlen -= 8;
+      if (putlen >= 8) { out.push(putbuf & 255); putlen -= 8; putbuf = (c << (l - putlen)) & 0xffff; }
+      else putbuf = (putbuf << 8) & 0xffff;
+    };
+    const encChar = c => {
+      let i = 0, j = 0, k = z.prnt[c + T];
+      for (;;) { i >>>= 1; j++; if (k & 1) i += 0x8000; if ((k = z.prnt[k]) === R) break; }
+      putCode(j, i); update(z, c);
+    };
+    const encPos = c => { const i = c >>> 6; putCode(PLEN[i], PCODE[i] << 8); putCode(6, (c & 0x3f) << 10); };
+    const enc = () => {
+      if (len === 0) return;
+      if (z.ml > len) z.ml = len;
+      if (z.ml <= TH) { z.ml = 1; encChar(z.text[r]); }
+      else { encChar(255 - TH + z.ml); encPos(z.mp); }
+      lastML = z.ml;
+    };
+    const advance = c => {
+      if (c !== null) { z.text[s] = c; if (s < F - 1) z.text[s + N] = c; len++; }
+      insertNode(z, r); lastML--; if (lastML === 0) enc();
+      deleteNode(z, s); s = (s + 1) & (N - 1); r = (r + 1) & (N - 1); len--;
+    };
+    let n = 0;
+    while (!pre && n < data.length) { z.text[r + len] = data[n]; n++; size++; len++; insertNode(z, r - len); lastML = 1; pre = len === F; }
+    while (n < data.length) { advance(data[n]); n++; size++; }
+    while (len > 0) advance(null);
+    enc();
+    if (putlen) out.push((putbuf >>> 8) & 255);
+    const hdr = [size & 255, (size >>> 8) & 255, (size >>> 16) & 255, (size >>> 24) & 255];
+    const body = Uint8Array.from(hdr.concat(out));
+    if (!b2) return body;
+    const crc = crcAug(body), res = new Uint8Array(body.length + 2);
+    res[0] = crc & 255; res[1] = crc >>> 8; res.set(body, 2); return res;
+  }
+  function decode(buf, b2 = true) {
+    let p = 0;
+    if (b2) { const crc = buf[0] | (buf[1] << 8); p = 2; if (crcAug(buf.subarray(2)) !== crc) throw new Error('compressed data damaged (CRC)'); }
+    const size = (buf[p] | (buf[p + 1] << 8) | (buf[p + 2] << 16) | (buf[p + 3] << 24)) >>> 0; p += 4;
+    if (size > 50e6) throw new Error('compressed data damaged (size)');
+    const z = Tree(); const out = new Uint8Array(size);
+    for (let i = 0; i < N - F; i++) z.text[i] = 32;
+    let r = N - F, pos = 0, bits = 0, nbits = 0;
+    const getBits = k => { while (nbits < k) { bits = ((bits << 8) | (p < buf.length ? buf[p++] : 0)) & 0xffffff; nbits += 8; } nbits -= k; return (bits >>> nbits) & ((1 << k) - 1); };
+    const decChar = () => { let c = z.son[R]; while (c < T) { c += getBits(1); c = z.son[c]; } c -= T; update(z, c); return c; };
+    const decPos = () => { let i = getBits(8); const c = DCODE[i] << 6; let j = DLEN[i]; for (j -= 2; j > 0; j--) i = (i << 1) + getBits(1); return c | (i & 0x3f); };
+    while (pos < size) {
+      const c = decChar();
+      if (c < 256) { out[pos++] = c; z.text[r] = c; r = (r + 1) & (N - 1); continue; }
+      const i = (r - decPos() - 1) & (N - 1), j = c - 255 + TH;
+      for (let k = 0; k < j && pos < size; k++) { const b = z.text[(i + k) & (N - 1)]; out[pos++] = b; z.text[r] = b; r = (r + 1) & (N - 1); }
+    }
+    return out;
+  }
+
+  /* ---------- MD5 (for the secure login and message ids) ---------- */
+  function md5(bytes) {
+    const K = new Int32Array(64), S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+    for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+    const n = bytes.length, total = ((n + 8) >>> 6) + 1, M = new Int32Array(total * 16);
+    for (let i = 0; i < n; i++) M[i >> 2] |= bytes[i] << ((i % 4) * 8);
+    M[n >> 2] |= 0x80 << ((n % 4) * 8); M[total * 16 - 2] = n * 8; M[total * 16 - 1] = Math.floor(n / 536870912);
+    let a0 = 0x67452301, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476;
+    for (let o = 0; o < M.length; o += 16) {
+      let A = a0, B = b0, C = c0, D = d0;
+      for (let i = 0; i < 64; i++) {
+        let f, g; const r = i >> 4;
+        if (r === 0) { f = (B & C) | (~B & D); g = i; } else if (r === 1) { f = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+        else if (r === 2) { f = B ^ C ^ D; g = (3 * i + 5) % 16; } else { f = C ^ (B | ~D); g = (7 * i) % 16; }
+        const tmp = D; D = C; C = B;
+        const x = (A + f + K[i] + M[o + g]) | 0, sh = S[r * 4 + (i % 4)];
+        B = (B + ((x << sh) | (x >>> (32 - sh)))) | 0; A = tmp;
+      }
+      a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+    }
+    const out = new Uint8Array(16);
+    [a0, b0, c0, d0].forEach((v, k) => { for (let i = 0; i < 4; i++) out[k * 4 + i] = (v >>> (8 * i)) & 255; });
+    return out;
+  }
+  const utf8 = s => new TextEncoder().encode(s);
+  const SALT = [77, 197, 101, 206, 190, 249, 93, 200, 51, 243, 93, 237, 71, 94, 239, 138, 68, 108, 70, 185, 225, 137, 217, 16, 51, 122, 193, 48, 194, 195,
+    198, 175, 172, 169, 70, 84, 61, 62, 104, 186, 114, 52, 61, 168, 66, 129, 192, 208, 187, 249, 232, 193, 41, 113, 41, 45, 240, 16, 29, 228, 208, 228, 61, 20];
+  function secureResponse(challenge, password) {
+    const a = utf8(challenge + password), buf = new Uint8Array(a.length + SALT.length); buf.set(a); buf.set(SALT, a.length);
+    const s = md5(buf);
+    const pr = ((s[3] & 0x3f) << 24) | (s[2] << 16) | (s[1] << 8) | s[0];
+    const str = String(pr).padStart(8, '0'); return str.slice(-8);
+  }
+  function makeMid(call) {
+    const r = new Uint8Array(16); (globalThis.crypto || require('crypto').webcrypto).getRandomValues(r);
+    const s = md5(Uint8Array.from([...utf8(call + '-' + Date.now() + '-'), ...r]));
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, v = 0, out = '';
+    for (const b of s) { v = (v << 8) | b; bits += 8; while (bits >= 5 && out.length < 12) { out += A[(v >>> (bits - 5)) & 31]; bits -= 5; } }
+    return out;
+  }
+
+  /* ---------- Winlink message format ---------- */
+  const latin1 = s => Uint8Array.from(s, c => { const k = c.charCodeAt(0); return k < 256 ? k : 63; });
+  const fromLatin1 = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return s; };
+  function qEncode(s) {                    // RFC 2047 word for non-ASCII subjects and file names
+    if (/^[\x20-\x7e]*$/.test(s)) return s;
+    const l1 = /^[\x00-\xff]*$/.test(s);
+    let o = l1 ? '=?ISO-8859-1?q?' : '=?utf-8?q?'; for (const b of (l1 ? latin1(s) : utf8(s))) { const ch = String.fromCharCode(b); o += /[A-Za-z0-9!*+\-\/]/.test(ch) ? ch : b === 32 ? '_' : '=' + b.toString(16).toUpperCase().padStart(2, '0'); }
+    return o + '?=';
+  }
+  function qDecode(s) {
+    return s.replace(/=\?([^?]+)\?([qQbB])\?([^?]*)\?=/g, (m, cs, enc, txt) => {
+      let bytes;
+      if (/q/i.test(enc)) { const a = []; txt = txt.replace(/_/g, ' '); for (let i = 0; i < txt.length; i++) { if (txt[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(txt.substr(i + 1, 2))) { a.push(parseInt(txt.substr(i + 1, 2), 16)); i += 2; } else a.push(txt.charCodeAt(i) & 255); } bytes = Uint8Array.from(a); }
+      else { const b = atob(txt); bytes = Uint8Array.from(b, c => c.charCodeAt(0)); }
+      try { return new TextDecoder(/utf-?8/i.test(cs) ? 'utf-8' : 'latin1').decode(bytes); } catch (e) { return m; }
+    });
+  }
+  const addr = a => { a = a.trim(); if (/^[A-Z]+:/i.test(a)) return a; const p = a.split('@');
+    if (p.length === 1) return a.toUpperCase(); if (/^winlink\.org$/i.test(p[1])) return p[0].toUpperCase(); return 'SMTP:' + a; };
+  const wdate = d => d.getUTCFullYear() + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCDate()).padStart(2, '0') + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+  // m: { mid, from, to:[...], cc:[...], subject, body, date:Date, files:[{name, data:Uint8Array}] }
+  function buildMessage(m) {
+    const body = latin1(m.body.replace(/\r?\n/g, '\r\n'));
+    const h = [['Body', String(body.length)], ['Content-Transfer-Encoding', '8bit'], ['Content-Type', 'text/plain; charset=ISO-8859-1'], ['Date', wdate(m.date || new Date())]];
+    for (const f of m.files || []) h.push(['File', f.data.length + ' ' + qEncode(f.name)]);
+    h.push(['From', addr(m.from)], ['Mbo', m.mbo || m.from.toUpperCase()], ['Subject', qEncode(m.subject || 'No subject')]);
+    for (const t of m.to) h.push(['To', addr(t)]);
+    for (const t of m.cc || []) h.push(['Cc', addr(t)]);
+    h.push(['Type', 'Private']);
+    h.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);      // stable sort keeps the order of repeated keys
+    let head = 'Mid: ' + m.mid + '\r\n'; for (const [k, v] of h) head += k + ': ' + v + '\r\n'; head += '\r\n';
+    const parts = [latin1(head), body];
+    if ((m.files || []).length) parts.push(latin1('\r\n'));
+    for (const f of m.files || []) { parts.push(f.data); parts.push(latin1('\r\n')); }
+    const total = parts.reduce((s, p) => s + p.length, 0), out = new Uint8Array(total); let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  function parseMessage(b) {
+    let i = 0; const head = {}, order = [];
+    for (;;) {
+      let e = i; while (e < b.length && b[e] !== 10) e++;
+      let line = fromLatin1(b.subarray(i, e)).replace(/\r$/, ''); i = e + 1;
+      if (line === '' || e >= b.length) break;
+      const k = line.indexOf(':'); if (k < 0) continue;
+      const key = line.slice(0, k).trim().toLowerCase(), v = line.slice(k + 1).trim();
+      (head[key] = head[key] || []).push(v); order.push(key);
+    }
+    const g = k => (head[k] || [])[0] || '';
+    const bodyLen = parseInt(g('body')) || 0;
+    const bodyB = b.subarray(i, i + bodyLen); i += bodyLen;
+    const cs = (/charset=([^;\s]+)/i.exec(g('content-type')) || [])[1] || 'ISO-8859-1';
+    let body; try { body = new TextDecoder(/utf-?8/i.test(cs) ? 'utf-8' : 'latin1').decode(bodyB); } catch (e) { body = fromLatin1(bodyB); }
+    const files = [];
+    if ((head.file || []).length) { if (b[i] === 13 && b[i + 1] === 10) i += 2;
+      for (const f of head.file) { const sp = f.indexOf(' '), n = parseInt(f.slice(0, sp)), name = qDecode(f.slice(sp + 1)); files.push({ name, data: b.slice(i, i + n) }); i += n; if (b[i] === 13 && b[i + 1] === 10) i += 2; } }
+    const unaddr = a => a.replace(/^SMTP:/i, '');
+    return { mid: g('mid'), from: unaddr(g('from')), to: (head.to || []).map(unaddr), cc: (head.cc || []).map(unaddr), subject: qDecode(g('subject')), date: g('date'),
+      type: g('type'), mbo: g('mbo'), body: body.replace(/\r\n/g, '\n'), files };
+  }
+  return { encode, decode, md5, crcAug, secureResponse, makeMid, buildMessage, parseMessage, qEncode, qDecode, latin1, fromLatin1 };
+})();
+if (typeof module !== 'undefined') module.exports = WL;
+/* ---------- B2F session (Winlink forwarding protocol), after wl2k-go (MIT) ---------- */
+class B2F {
+  // o: { master, mycall, target, locator, password, outbound(): [{mid, subject, data}], hasMid(mid), received(bytes, mid, title),
+  //      sent(mid, rejected), write(str), log(text, cls), progress(text, frac), version }
+  constructor(o) { this.o = o; this.buf = []; this.wake = null; this.closed = false; this.remoteNoMsgs = false; this.stats = { sent: 0, received: 0 }; }
+  feed(s) { for (let i = 0; i < s.length; i++) this.buf.push(s.charCodeAt(i) & 255); if (this.wake) { const w = this.wake; this.wake = null; w(); } }
+  close() { this.closed = true; if (this.wake) { const w = this.wake; this.wake = null; w(); } }
+  async need(n, ms = 240000) {
+    const end = Date.now() + ms;
+    while (this.buf.length < n) {
+      if (this.closed) throw new Error('link closed');
+      if (Date.now() > end) throw new Error('no answer for ' + Math.round(ms / 60000) + ' minutes');
+      await new Promise(r => { const t = setTimeout(r, Math.min(1000, end - Date.now())); this.wake = () => { clearTimeout(t); r(); }; });
+    }
+  }
+  async byte() { await this.need(1); return this.buf.shift(); }
+  async peek() { await this.need(1); return this.buf[0]; }
+  async line() {
+    for (;;) {
+      const i = this.buf.findIndex(b => b === 13 || b === 10);
+      if (i >= 0) {
+        const bytes = this.buf.splice(0, i + 1); bytes.pop();
+        if (bytes.length === 0 && i === 0) continue;               // empty line from CR LF pairs
+        const l = String.fromCharCode(...bytes);
+        if (/^\*\*\*/.test(l)) { this.o.log(l, 'err'); if (/fail|error|denied|not allowed|disconnect|invalid/i.test(l)) throw new Error(l.replace(/^\*+\s*/, '')); continue; }
+        return l;
+      }
+      await this.need(this.buf.length + 1);
+    }
+  }
+  send(s) { this.o.write(s); }
+  sid() { return '[' + (this.o.name || 'WWP') + '-' + (this.o.version || '3.1') + '-B2FHM$]'; }
+  async run() {
+    const o = this.o;
+    if (o.master) {
+      this.send(';FW: ' + o.mycall + '\r' + this.sid() + '\r; ' + o.target + ' DE ' + o.mycall + ' (' + (o.locator || '') + ')>\r');
+      await this.readHandshake(true);
+    } else {
+      const hs = await this.readHandshake(false);
+      let t = ';FW: ' + o.mycall + '\r' + this.sid() + '\r';
+      if (hs.challenge && o.password) { t += ';PR: ' + WL.secureResponse(hs.challenge, o.password) + '\r'; o.log('Secure login answered', 'sys'); }
+      else if (hs.challenge) o.log('No Winlink password set – connecting without a secure login. That is right only for your very first connection.', 'err');
+      t += '; ' + o.target + ' DE ' + o.mycall + ' (' + (o.locator || '') + ')\r';
+      this.send(t);
+    }
+    let quitSent = false, quitRecv = false;
+    for (let mine = !o.master; !quitSent && !quitRecv; mine = !mine) {
+      if (mine) quitSent = await this.outbound(); else quitRecv = await this.inbound();
+    }
+    return this.stats;
+  }
+  async readHandshake(master) {
+    const hs = { sid: '', challenge: '' };
+    for (;;) {
+      if (master && (await this.peek()) === 70) return hs;       // 'F': the client's first protocol line
+      const l = await this.line();
+      if (/^\[.*\]$/.test(l)) {
+        hs.sid = (/\[.*-(.*)\]/.exec(l) || [])[1] || '';
+        if (!/B2/i.test(hs.sid)) throw new Error('the other station does not offer B2F (' + l + ')');
+        this.o.log('Remote: ' + l, 'sys');
+      } else if (/^;PQ/i.test(l)) hs.challenge = l.slice(5).trim();
+      else if (!master && /\>\s*$/.test(l)) { if (!hs.sid) throw new Error('no Winlink answer from ' + this.o.target); return hs; }
+      else if (/^;/.test(l)) { }
+      else if (l.trim()) this.o.log(l, 'rx');
+    }
+  }
+  async outbound() {
+    const o = this.o, list = (await o.outbound()).slice(0, 5);
+    if (!list.length) { const q = this.remoteNoMsgs; this.send(q ? 'FQ\r' : 'FF\r'); o.log(q ? 'Nothing more to send – closing the session' : 'Nothing to send', 'sys'); return q; }
+    let sum = 0;
+    const props = list.map(m => {
+      const z = WL.encode(m.data);
+      const line = 'FC EM ' + m.mid + ' ' + m.data.length + ' ' + z.length + ' 0';
+      for (const ch of line + '\r') sum += ch.charCodeAt(0);
+      this.send(line + '\r');
+      return { mid: m.mid, title: m.subject || 'No title', z, answer: '' };
+    });
+    this.send('F> ' + ((-sum) & 255).toString(16).toUpperCase().padStart(2, '0') + '\r');
+    let ans;
+    for (;;) { const l = await this.line(); if (/^FS /.test(l)) { ans = l.slice(3); break; } if (/^;/.test(l) || !l.trim()) continue; throw new Error('unexpected answer: ' + l); }
+    let k = 0;
+    for (const p of props) {
+      const c = ans[k++];
+      if (c === undefined) throw new Error('answer for fewer proposals than sent');
+      if ('Yy+'.includes(c)) p.answer = '+';
+      else if ('NnRr-'.includes(c)) p.answer = '-';
+      else if ('LlHh='.includes(c)) p.answer = '=';
+      else if ('Aa!'.includes(c)) { const m = /^\d+/.exec(ans.slice(k)); p.answer = '+'; p.offset = m ? +m[0] : 0; k += m ? m[0].length : 0; if (p.offset > 999999) p.offset = 0; }
+      else throw new Error('bad proposal answer ' + ans);
+    }
+    for (const p of props) {
+      if (p.answer === '-') { o.log('Already delivered: ' + p.title, 'sys'); o.sent(p.mid, true); continue; }
+      if (p.answer === '=') { o.log('Deferred by the other side: ' + p.title, 'sys'); continue; }
+      await this.writeCompressed(p); o.sent(p.mid, false); this.stats.sent++;
+    }
+    return false;
+  }
+  async writeCompressed(p) {
+    const title = WL.qEncode(p.title).slice(0, 80), off = String(p.offset || 0);
+    let s = '\x01' + String.fromCharCode(title.length + off.length + 2) + title + '\x00' + off + '\x00';
+    const data = p.z.subarray(p.offset || 0); let sum = 0;
+    for (let i = 0; i < data.length; i += 125) {
+      const blk = data.subarray(i, i + 125);
+      s += '\x02' + String.fromCharCode(blk.length);
+      for (const b of blk) { s += String.fromCharCode(b); sum += b; }
+    }
+    s += '\x04' + String.fromCharCode((-sum) & 255);
+    this.o.log('Sending ' + p.title + ' (' + p.z.length + ' bytes compressed' + (p.offset ? ', from byte ' + p.offset : '') + ')', 'sys');
+    this.o.write(s, p.z.length, p.title);
+  }
+  async inbound() {
+    const o = this.o; let sum = 0; const props = [];
+    for (;;) {
+      const l = await this.line();
+      if (!l.trim() || l[0] === ';') continue;
+      if (l[0] !== 'F' || l.length < 2) throw new Error('unexpected protocol line: ' + l);
+      const c = l[1];
+      if ('ABCD'.includes(c)) {
+        for (const ch of l + '\r') sum += ch.charCodeAt(0);
+        const f = l.slice(3).split(' ');
+        props.push({ code: c, mid: f[1], size: +f[2], csize: +f[3], answer: '' });
+      } else if (c === 'F') { this.remoteNoMsgs = true; return false; }
+      else if (c === 'Q') { o.log('The other side closed the session', 'sys'); return true; }
+      else if (c === '>') {
+        const their = parseInt(l.slice(3), 16);
+        if (their !== ((-sum) & 255)) throw new Error('proposal checksum error');
+        if (!props.length) { this.remoteNoMsgs = true; return false; }
+        this.remoteNoMsgs = false;
+        const seen = new Set();
+        for (const p of props) { p.answer = p.code !== 'C' || seen.has(p.mid) ? '=' : (await o.hasMid(p.mid)) ? '-' : '+'; seen.add(p.mid); }
+        this.send('FS ' + props.map(p => p.answer).join('') + '\r');
+        o.log(props.length + ' message(s) offered, ' + props.filter(p => p.answer === '+').length + ' accepted', 'sys');
+        break;
+      } else throw new Error('unknown protocol command ' + l);
+    }
+    for (const p of props) if (p.answer === '+') {
+      const r = await this.readCompressed(p);
+      const data = WL.decode(r.z);
+      o.received(data, p.mid, r.title); this.stats.received++;
+    }
+    return false;
+  }
+  async readCompressed(p) {
+    let c = await this.byte();
+    if (c === 42) { const l = await this.line(); throw new Error('error from the other side: *' + l); }
+    if (c !== 1) throw new Error('unexpected byte ' + c + ' at message start');
+    const hlen = await this.byte();
+    const strz = async () => { const a = []; for (;;) { const b = await this.byte(); if (b === 0) break; a.push(b); } return String.fromCharCode(...a); };
+    const title = WL.qDecode(await strz()), off = await strz();
+    if (title.length && hlen === 0) { }
+    const chunks = []; let got = 0, sum = 0;
+    this.o.log('Receiving ' + title + ' (' + p.csize + ' bytes compressed)', 'sys');
+    for (;;) {
+      c = await this.byte();
+      if (c === 2) {
+        let n = await this.byte(); if (n === 0) n = 256;
+        await this.need(n);
+        const blk = Uint8Array.from(this.buf.splice(0, n));
+        for (const b of blk) sum += b; chunks.push(blk); got += n;
+        this.o.progress('Receiving ' + title, p.csize ? got / p.csize : 1);
+      } else if (c === 4) {
+        sum += await this.byte();
+        if ((sum & 255) !== 0) throw new Error('checksum error in ' + title);
+        if (got !== p.csize) throw new Error('length error in ' + title);
+        const z = new Uint8Array(got); let o = 0; for (const k of chunks) { z.set(k, o); o += k.length; }
+        this.o.progress('', 1);
+        return { title, z, offset: +off || 0 };
+      } else throw new Error('unexpected byte ' + c + ' in message data');
+    }
+  }
+}
+/* ============================================================
+   Winlink in World Wide Packet
+   ============================================================ */
+const WLVER = '3.1';
+async function wlAll(folder) { return (await DB.all('wl')).filter(m => !folder || m.folder === folder).sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
+const isCallish = s => /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}(-\d{1,2})?$/i.test(s.trim());
+
+// start a B2F session on a connected channel
+function wlStart(c, kind, master) {
+  const target = c.call, base = baseCall(target);
+  sysLine(c, master ? 'Winlink peer-to-peer call from ' + target + ' – exchanging mail' : 'Winlink session with ' + target + (kind === 'p2p' ? ' (peer to peer)' : ''));
+  const sess = new B2F({
+    master, mycall: S.call, target, locator: S.loc || '', password: S.wlPw || '', version: WLVER,
+    outbound: async () => {
+      const out = (await wlAll('out')).filter(m => !m.done);
+      if (kind === 'p2p') return out.filter(m => m.via === 'p2p' && [...m.to, ...(m.cc || [])].some(t => baseCall(t) === base)).map(m => ({ mid: m.mid, subject: m.subject, data: m.raw }));
+      return out.filter(m => m.via !== 'p2p').map(m => ({ mid: m.mid, subject: m.subject, data: m.raw }));
+    },
+    hasMid: async mid => !!(await DB.get('wl', mid)),
+    received: async (bytes, mid) => {
+      let m; try { m = WL.parseMessage(bytes); } catch (e) { m = { mid, from: '?', to: [], subject: '(unreadable message)', body: '', files: [] }; }
+      const rec = { mid: m.mid || mid, folder: 'in', from: m.from, to: m.to, cc: m.cc, subject: m.subject, date: wlIso(m.date), body: m.body, files: m.files, read: false, size: bytes.length, got: new Date().toISOString(), via: kind };
+      await DB.put('wl', rec);
+      sysLine(c, 'Received: “' + rec.subject + '” from ' + rec.from + (rec.files.length ? ' with ' + rec.files.length + ' attachment(s)' : ''));
+      wlBadge();
+    },
+    sent: async (mid, rejected) => { const m = await DB.get('wl', mid); if (m) { m.folder = 'sent'; m.sentAt = new Date().toISOString(); m.dup = rejected; await DB.put('wl', m); } },
+    write: (s, total, title) => {
+      queueBytes(c, s);
+      if (total) {
+        let done = 0; const len = s.length;
+        c.wlProg = { text: 'Sending ' + title, frac: 0 };
+        c.onSent = n => { done += n; if (c.wlProg) c.wlProg.frac = Math.min(1, done / len); if (done >= len) { c.onSent = null; c.wlProg = null; } if (c.n === cur) xferUpd(); };
+      }
+    },
+    log: (t, cls) => sysLine(c, t, cls),
+    progress: (t, frac) => { c.wlProg = t ? { text: t, frac } : null; if (c.n === cur) xferUpd(); }
+  });
+  c.wl = sess; c.open = null; railUpd(c); if (c.n === cur) { headUpd(); xferUpd(); }
+  sess.run().then(st => {
+    sysLine(c, 'Winlink finished: ' + st.sent + ' sent, ' + st.received + ' received');
+    if (st.received) toast(st.received + ' new Winlink message' + (st.received > 1 ? 's' : '') + ' – see Messages' + (!S.wlPw && kind === 'cms' ? '. If it holds your new Winlink password, enter it in Settings now.' : ''), 9000);
+  }).catch(e => {
+    sysLine(c, 'Winlink stopped: ' + e.message, 'err');
+    if (/password|secure|login/i.test(e.message)) toast('Winlink: ' + e.message + ' – check the password in Settings', 8000);
+  }).finally(() => {
+    c.wl = null; c.wlProg = null; c.onSent = null; railUpd(c); if (c.n === cur) { headUpd(); xferUpd(); }
+    if (c.state === 'conn') setTimeout(() => { if (c.state === 'conn' && !c.wl) doDisconnect(c.n); }, master ? 4000 : 1500);
+  });
+}
+function wlIso(d) { const m = /^(\d{4})\/(\d\d)\/(\d\d) (\d\d):(\d\d)/.exec(d || ''); return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00Z` : new Date().toISOString(); }
+async function wlBadge() {
+  const n = (await wlAll('in')).filter(m => !m.read).length, o = (await wlAll('out')).length;
+  $('bWl').textContent = 'Winlink' + (n ? ' (' + n + ' new)' : '');
+  $('bWl').classList.toggle('brass', n > 0);
+  $('bWl').title = (n ? n + ' unread message(s). ' : '') + (o ? o + ' message(s) waiting in the outbox.' : 'Winlink mail over packet');
+}
+
+/* ---------- connect dialog ---------- */
+$('bWl').onclick = async () => {
+  const ins = await wlAll('in'), outs = await wlAll('out');
+  $('wlSummary').textContent = outs.length + ' message(s) in the outbox, ' + ins.filter(m => !m.read).length + ' unread in the inbox.' + (S.wlPw ? '' : ' No Winlink password set yet: for your very first connection that is correct – Winlink then sends your password to your inbox. Enter it in Settings before the next connection.');
+  const r = $('wlSaved'); r.innerHTML = '';
+  for (const g of S.wlSaved || []) {
+    const b = document.createElement('button'); b.className = 'btn mono'; b.textContent = g.call + (g.kind === 'p2p' ? ' (P2P)' : '') + (g.via ? ' via ' + g.via : '');
+    b.onclick = () => { $('wlCall').value = g.call; $('wlVia').value = g.via || ''; document.querySelector(`input[name=wlKind][value=${g.kind || 'cms'}]`).checked = true; };
+    r.appendChild(b);
+  }
+  if (!(S.wlSaved || []).length) r.innerHTML = '<span class="small">Gateways you use are kept here.</span>';
+  $('dlgWl').showModal(); $('wlCall').focus();
+};
+$('wlGo').onclick = () => {
+  const call = $('wlCall').value.trim().toUpperCase(), via = $('wlVia').value.trim().toUpperCase();
+  const kind = document.querySelector('input[name=wlKind]:checked').value;
+  if (!isCallish(call)) { toast('Enter the callsign of the gateway or station'); return $('wlCall').focus(); }
+  if (!ser.host) return toast('Connect the PTC first');
+  if (!S.call) return toast('Enter your callsign in Settings first');
+  if (kind === 'cms' && !S.wlPw && !confirm('No Winlink password is set.\n\nThat is right for your very first connection: Winlink then creates your account and sends your password as a message to your inbox. After that, enter the password in Settings.\n\nConnect without a password?')) return;
+  const c = chans.find(x => x.n > 0 && x.state === 'free');
+  if (!c) return toast('All channels are busy');
+  S.wlSaved = [{ call, via, kind }, ...(S.wlSaved || []).filter(g => g.call !== call)].slice(0, 8); saveS();
+  $('dlgWl').close();
+  c.wlPending = { kind }; select(c.n);
+  doConnect(c.n, call, via);
+};
+$('wlCall').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('wlGo').click(); } });
+$('wlCompose').onclick = () => { $('dlgWl').close(); openMessages('out', true); };
+
+/* ---------- messages window: mailbox and Winlink folders ---------- */
+let mlFolder = 'bbs', mlSel = null, wnFiles = [];
+$('bMail').onclick = () => openMessages(mlFolder);
+async function openMessages(folder, compose) {
+  mlFolder = folder; mlSel = null;
+  $('mlView').classList.add('hidden'); $('mlNew').classList.add('hidden'); $('wlNew').classList.add('hidden');
+  await mlShow();
+  if (!$('dlgMail').open) $('dlgMail').showModal();
+  if (compose) wlComposeOpen();
+}
+for (const b of $('mlTabs').querySelectorAll('button')) b.onclick = () => openMessages(b.dataset.f);
+async function mlShow() {
+  for (const b of $('mlTabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.f === mlFolder);
+  $('mlWrite').textContent = mlFolder === 'bbs' ? 'Write mailbox message' : 'Write Winlink message';
+  const tm = s => (s || '').slice(0, 16).replace('T', ' ');
+  if (mlFolder === 'bbs') {
+    $('mlHeadRow').innerHTML = '<th>Nr</th><th>From</th><th>To</th><th>Date (GMT)</th><th>Title</th><th>Size</th>';
+    const all = (await mbMessages()).reverse(), me = baseCall(S.call);
+    $('mlRows').innerHTML = all.map(m => `<tr class="click${baseCall(m.to) === me && !m.read ? ' unread' : ''}" data-k="${m.nr}"><td>${m.nr}</td><td class="mono">${esc(m.from)}</td><td class="mono">${esc(m.to)}</td><td class="mono">${tm(m.date)}</td><td>${esc(m.title)}</td><td>${m.body.length}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="small">No messages. When the mailbox is on, callers can leave messages here.</td></tr>';
+  } else {
+    const list = await wlAll(mlFolder);
+    $('mlHeadRow').innerHTML = mlFolder === 'in' ? '<th>From</th><th>Subject</th><th>Date (GMT)</th><th>Size</th><th></th>' : '<th>To</th><th>Subject</th><th>Date (GMT)</th><th>Size</th><th>Route</th>';
+    const empty = { in: 'No Winlink mail yet. Click Winlink in the top bar to collect mail from a gateway.', out: 'The outbox is empty. Click Write Winlink message.', sent: 'Nothing sent yet.' }[mlFolder];
+    $('mlRows').innerHTML = list.map(m => `<tr class="click${mlFolder === 'in' && !m.read ? ' unread' : ''}" data-k="${esc(m.mid)}"><td class="mono">${esc(mlFolder === 'in' ? m.from : m.to.join(', '))}</td><td>${esc(m.subject)}${m.files && m.files.length ? ' 📎' : ''}</td><td class="mono">${tm(m.date)}</td><td>${fmtSize(m.size || 0)}</td><td>${mlFolder === 'in' ? '' : m.via === 'p2p' ? 'peer to peer' : 'gateway'}</td></tr>`).join('')
+      || `<tr><td colspan="5" class="small">${empty}</td></tr>`;
+  }
+  for (const tr of $('mlRows').querySelectorAll('tr[data-k]')) tr.onclick = () => mlOpen(tr.dataset.k);
+}
+async function mlOpen(k) {
+  $('mlNew').classList.add('hidden'); $('wlNew').classList.add('hidden'); $('mlFiles').innerHTML = '';
+  if (mlFolder === 'bbs') {
+    const m = await DB.get('mail', +k); if (!m) return; mlSel = m;
+    $('mlHead').textContent = 'Nr ' + m.nr + ' from ' + m.from + ' to ' + m.to + ' – ' + m.title;
+    $('mlBody').textContent = m.body;
+    if (baseCall(m.to) === baseCall(S.call) && !m.read) { m.read = true; await DB.put('mail', m); mlShow(); }
+  } else {
+    const m = await DB.get('wl', k); if (!m) return; mlSel = m;
+    $('mlHead').textContent = (mlFolder === 'in' ? 'From ' + m.from : 'To ' + m.to.join(', ')) + (m.cc && m.cc.length ? ' (cc ' + m.cc.join(', ') + ')' : '') + ' – ' + m.subject;
+    $('mlBody').textContent = m.body;
+    for (const f of m.files || []) {
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Save ' + f.name + ' (' + fmtSize(f.data.length) + ')';
+      b.onclick = async () => toast(f.name + ' saved ' + await saveFile(cleanName(f.name), f.data)); $('mlFiles').appendChild(b);
+      if (/\.(jpe?g|png|gif|webp|bmp)$/i.test(f.name)) { const im = document.createElement('img'); im.style.cssText = 'max-width:220px;max-height:160px;border:1px solid var(--edge)'; im.src = URL.createObjectURL(new Blob([f.data])); $('mlFiles').appendChild(im); }
+    }
+    if (mlFolder === 'in' && !m.read) { m.read = true; await DB.put('wl', m); mlShow(); wlBadge(); }
+  }
+  $('mlReply').classList.toggle('hidden', mlFolder === 'out' || mlFolder === 'sent');
+  $('mlDel').textContent = mlFolder === 'out' ? 'Remove from outbox' : 'Erase';
+  $('mlView').classList.remove('hidden');
+}
+$('mlDel').onclick = async () => {
+  if (!mlSel) return;
+  if (mlFolder === 'bbs') await DB.del('mail', mlSel.nr); else await DB.del('wl', mlSel.mid);
+  mlSel = null; $('mlView').classList.add('hidden'); mlShow(); wlBadge();
+};
+$('mlWrite').onclick = () => { if (mlFolder === 'bbs') { $('mnTo').value = ''; $('mnTitle').value = ''; $('mnBody').value = ''; $('mlNew').classList.remove('hidden'); $('mlView').classList.add('hidden'); $('mnTo').focus(); } else wlComposeOpen(); };
+$('mlReply').onclick = () => {
+  if (mlFolder === 'bbs') { $('mnTo').value = mlSel.from; $('mnTitle').value = 'Re: ' + mlSel.title.replace(/^Re:\s*/i, ''); $('mnBody').value = ''; $('mlNew').classList.remove('hidden'); $('mlView').classList.add('hidden'); $('mnBody').focus(); return; }
+  wlComposeOpen({ to: mlSel.from, subject: 'Re: ' + mlSel.subject.replace(/^Re:\s*/i, ''), body: '\n\n--- ' + mlSel.from + ' wrote on ' + (mlSel.date || '').slice(0, 16).replace('T', ' ') + ' GMT:\n' + mlSel.body.split('\n').map(l => '> ' + l).join('\n'), via: mlSel.via });
+};
+$('mnCancel').onclick = () => $('mlNew').classList.add('hidden');
+$('mnSave').onclick = async () => {
+  const to = baseCall($('mnTo').value); if (!to) return $('mnTo').focus();
+  await DB.put('mail', { from: baseCall(S.call) || 'SYSOP', to, title: $('mnTitle').value.trim() || '(no title)', date: new Date().toISOString(), body: $('mnBody').value, read: false });
+  $('mlNew').classList.add('hidden'); mlShow(); toast('Message to ' + to + ' saved – it is waiting in the mailbox');
+};
+function wlComposeOpen(pre = {}) {
+  if (mlFolder === 'bbs' || mlFolder === 'in' || mlFolder === 'sent') { mlFolder = 'out'; mlShow(); }
+  $('mlView').classList.add('hidden'); $('mlNew').classList.add('hidden'); $('wlNew').classList.remove('hidden');
+  $('wnTo').value = pre.to || ''; $('wnCc').value = ''; $('wnSubj').value = pre.subject || ''; $('wnBody').value = pre.body || ''; $('wnVia').value = pre.via === 'p2p' ? 'p2p' : 'cms';
+  wnFiles = []; wnFilesShow();
+  (pre.to ? $('wnBody') : $('wnTo')).focus();
+  if (pre.body) $('wnBody').setSelectionRange(0, 0);
+}
+function wnFilesShow() {
+  const tot = wnFiles.reduce((s, f) => s + f.data.length, 0);
+  $('wnFiles').textContent = wnFiles.length ? wnFiles.map(f => f.name).join(', ') + ' (' + fmtSize(tot) + ')' + (tot > 30000 ? ' – large for packet radio' : '') : 'No attachments';
+}
+$('wnAttach').onclick = () => { $('fileAttach').value = ''; $('fileAttach').click(); };
+$('fileAttach').onchange = async () => { for (const f of $('fileAttach').files) wnFiles.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }); wnFilesShow(); };
+$('wnCancel').onclick = () => $('wlNew').classList.add('hidden');
+$('wnSave').onclick = async () => {
+  if (!S.call) return toast('Enter your callsign in Settings first');
+  const split = s => s.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+  const to = split($('wnTo').value), cc = split($('wnCc').value), subject = $('wnSubj').value.trim();
+  if (!to.length) { toast('Who is the message for?'); return $('wnTo').focus(); }
+  if (!subject) { toast('Please give the message a subject'); return $('wnSubj').focus(); }
+  const bad = [...to, ...cc].find(a => !a.includes('@') && !isCallish(a));
+  if (bad) { toast(bad + ' is neither a callsign nor an e-mail address'); return; }
+  const via = $('wnVia').value;
+  if (via === 'p2p' && [...to, ...cc].some(a => a.includes('@'))) { toast('Peer-to-peer messages can only go to callsigns'); return; }
+  const mid = WL.makeMid(S.call), date = new Date(); date.setUTCSeconds(0, 0);
+  const body = $('wnBody').value;
+  const raw = WL.buildMessage({ mid, from: S.call, to, cc, subject, body, date, files: wnFiles });
+  const z = WL.encode(raw);
+  await DB.put('wl', { mid, folder: 'out', from: S.call, to, cc, subject, date: date.toISOString(), body, files: wnFiles, raw, size: raw.length, csize: z.length, via });
+  $('wlNew').classList.add('hidden'); mlShow(); wlBadge();
+  toast('In the outbox (' + fmtSize(z.length) + ' to send). Click Winlink to connect and send it.', 6000);
+};
+</script>
+<script>
+'use strict';
+/* ---------- start ---------- */
+(async () => {
+  try { await DB.open(); } catch (e) { toast('Storage is not available – the logbook and mailbox will not be kept', 6000); }
+  themeUpd(); monUpd(); mbBtn(); if (S.zoom && S.zoom !== 1) document.documentElement.style.zoom = S.zoom;
+  $('baud').value = S.baud || '57600';
+  buildChans(); buildKeys(); updPlate(); select(0); updStatusBar(); wlBadge().catch(() => { });
+  await loadFolder().catch(() => { });
+  sysLine(chans[0], 'World Wide Packet ready. Choose the PTC speed and click Connect PTC.');
+  if (!S.call) setTimeout(() => { $('bSettings').click(); $('seCall').focus(); toast('Please enter your callsign first'); }, 300);
+})();
+</script>
+</body>
+</html>
